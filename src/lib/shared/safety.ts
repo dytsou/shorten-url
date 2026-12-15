@@ -1,8 +1,8 @@
+import { z } from 'zod'
 import { traceSpan } from './observability.ts'
 import type { Endpoints, WorkerSettings } from './types.ts'
 
-export function isSafeDestination(url: unknown): url is string {
-  if (typeof url !== 'string') return false
+const safeDestination = z.string().refine((url) => {
   try {
     const parsed = new URL(url)
     return (
@@ -14,6 +14,10 @@ export function isSafeDestination(url: unknown): url is string {
   } catch {
     return false
   }
+})
+
+export function isSafeDestination(url: unknown): url is string {
+  return safeDestination.safeParse(url).success
 }
 
 export async function isUrlSafe(

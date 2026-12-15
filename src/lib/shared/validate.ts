@@ -1,8 +1,29 @@
+import { z } from 'zod'
 import { SLUG_PATTERN, URL_PATTERN } from './constants.ts'
 import type { WorkerSettings } from './types.ts'
 
+const httpUrlSchema = z
+  .string()
+  .refine((url) => url.startsWith('h') && URL_PATTERN.test(url))
+
+function customSlugSchema(
+  worker: Pick<WorkerSettings, 'max_custom_slug_length' | 'reserved_slugs'>,
+  reservedSlugs: Set<string> | readonly string[] = worker.reserved_slugs,
+) {
+  const reserved =
+    reservedSlugs instanceof Set
+      ? reservedSlugs
+      : new Set(reservedSlugs.map((slugName) => slugName.toLowerCase()))
+  return z
+    .string()
+    .regex(SLUG_PATTERN)
+    .min(1)
+    .max(worker.max_custom_slug_length)
+    .refine((slug) => !reserved.has(slug.toLowerCase()))
+}
+
 export function isValidUrl(url: unknown): url is string {
-  return typeof url === 'string' && url.startsWith('h') && URL_PATTERN.test(url)
+  return httpUrlSchema.safeParse(url).success
 }
 
 export function isValidCustomSlug(
@@ -10,16 +31,7 @@ export function isValidCustomSlug(
   worker: Pick<WorkerSettings, 'max_custom_slug_length' | 'reserved_slugs'>,
   reservedSlugs: Set<string> | readonly string[] = worker.reserved_slugs,
 ): boolean {
-  const reserved =
-    reservedSlugs instanceof Set
-      ? reservedSlugs
-      : new Set(reservedSlugs.map((slugName) => slugName.toLowerCase()))
-  return (
-    SLUG_PATTERN.test(slug) &&
-    slug.length >= 1 &&
-    slug.length <= worker.max_custom_slug_length &&
-    !reserved.has(slug.toLowerCase())
-  )
+  return customSlugSchema(worker, reservedSlugs).safeParse(slug).success
 }
 
 export function wantsJson(request: Request): boolean {
