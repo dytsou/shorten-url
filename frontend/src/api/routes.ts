@@ -1,4 +1,4 @@
-import { stripTrailingSlashes } from './config.ts'
+import { stripTrailingSlashes } from '../lib/path.ts'
 
 function pageHref(homePath: string, page: string): string {
   const base = stripTrailingSlashes(String(homePath || '/'))
