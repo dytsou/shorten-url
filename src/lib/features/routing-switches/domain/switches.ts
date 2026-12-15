@@ -1,3 +1,4 @@
+import { z } from 'zod'
 export interface RoutingSwitch {
   readonly key: string
   readonly label: string
@@ -27,6 +28,10 @@ export const SWITCH_KINDS: readonly SwitchKind[] = Object.freeze(
   Object.keys(ROUTING_SWITCHES) as SwitchKind[],
 )
 
+const switchKindSchema = z.enum(
+  Object.keys(ROUTING_SWITCHES) as [SwitchKind, ...SwitchKind[]],
+)
+
 export function isSwitchKind(value: string): value is SwitchKind {
-  return Object.hasOwn(ROUTING_SWITCHES, value)
+  return switchKindSchema.safeParse(value).success
 }

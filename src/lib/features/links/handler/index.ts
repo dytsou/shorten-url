@@ -1,13 +1,10 @@
 import { authorizeRequest, LOGIN_PATH } from '../../../middleware/auth.ts'
+import { seeOther } from '../../../shared/http.ts'
+import { KvLinkStore } from '../../../shared/link/index.ts'
 import { linksPagePath } from '../../../shared/paths.ts'
 import type { WorkerEnv, WorkerSettings } from '../../../shared/types.ts'
-import {
-  addRow,
-  deleteLink,
-  redirect,
-  saveLink,
-  toggleLink,
-} from './actions.ts'
+import { LinkAdmin } from '../service/admin.ts'
+import { addRow, deleteLink, saveLink, toggleLink } from './actions.ts'
 import { READ_GRANT } from './constants.ts'
 import { type PageContext, renderPage } from './render.ts'
 
@@ -18,11 +15,17 @@ export async function handleLinksPage(
     homePath = '/',
     worker,
     kv = env.LINKS as KVNamespace,
-  }: { homePath?: string; worker: WorkerSettings; kv?: KVNamespace },
+    admin = new LinkAdmin(new KvLinkStore(kv), worker),
+  }: {
+    homePath?: string
+    worker: WorkerSettings
+    kv?: KVNamespace
+    admin?: LinkAdmin
+  },
 ): Promise<Response> {
   const url = new URL(request.url)
   const page = linksPagePath(homePath)
-  const ctx: PageContext = { kv, worker, page, homePath }
+  const ctx: PageContext = { admin, page, homePath }
 
   if (
     url.pathname === page &&
@@ -30,7 +33,7 @@ export async function handleLinksPage(
   ) {
     const auth = await authorizeRequest(request, env, READ_GRANT)
     if (!auth.ok)
-      return redirect(`${LOGIN_PATH}?next=${encodeURIComponent(page)}`)
+      return seeOther(`${LOGIN_PATH}?next=${encodeURIComponent(page)}`)
     return renderPage(ctx, {
       cursor: url.searchParams.get('cursor') ?? '',
       editKey: url.searchParams.get('edit') ?? '',

@@ -66,6 +66,44 @@ export function switchIsForcedToFallback(
   })
 }
 
+export class RoutingSwitchService implements RoutingSwitches {
+  readonly env: WorkerEnv | undefined
+  readonly timeoutMs: number
+
+  constructor(env: WorkerEnv | undefined, timeoutMs: number) {
+    this.env = env
+    this.timeoutMs = timeoutMs
+  }
+
+  async isOn(kind: string): Promise<boolean> {
+    const binding = this.env?.FLAGS
+    if (
+      !isSwitchKind(kind) ||
+      typeof binding?.getObjectDetails !== 'function'
+    ) {
+      return true
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined
+    try {
+      const details: FlagshipDetails = await Promise.race([
+        binding.getObjectDetails(ROUTING_SWITCHES[kind].key, ROUTE_NORMALLY),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(
+            () => reject(new Error('Routing switch evaluation timed out')),
+            this.timeoutMs,
+          )
+        }),
+      ])
+      return details?.value?.forceFallback !== true
+    } catch {
+      log('warn', 'routing_switch.unavailable', { switch: kind })
+      return true
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+}
+
 export function createRoutingSwitches({
   env,
   timeoutMs = EVALUATION_TIMEOUT_MS,
@@ -73,32 +111,5 @@ export function createRoutingSwitches({
   env?: WorkerEnv
   timeoutMs?: number
 }): RoutingSwitches {
-  return {
-    async isOn(kind: string): Promise<boolean> {
-      const binding = env?.FLAGS
-      if (
-        !isSwitchKind(kind) ||
-        typeof binding?.getObjectDetails !== 'function'
-      )
-        return true
-      let timer: ReturnType<typeof setTimeout> | undefined
-      try {
-        const details: FlagshipDetails = await Promise.race([
-          binding.getObjectDetails(ROUTING_SWITCHES[kind].key, ROUTE_NORMALLY),
-          new Promise<never>((_, reject) => {
-            timer = setTimeout(
-              () => reject(new Error('Routing switch evaluation timed out')),
-              timeoutMs,
-            )
-          }),
-        ])
-        return details?.value?.forceFallback !== true
-      } catch {
-        log('warn', 'routing_switch.unavailable', { switch: kind })
-        return true
-      } finally {
-        clearTimeout(timer)
-      }
-    },
-  }
+  return new RoutingSwitchService(env, timeoutMs)
 }
