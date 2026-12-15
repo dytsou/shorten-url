@@ -5,7 +5,7 @@ package-lock.json
 yarn.lock
 
 # Build output
-.wrangler/
+.cloudflare/
 dist/
 build/
 coverage/

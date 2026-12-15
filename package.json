@@ -6,10 +6,10 @@
   "main": "src/worker.js",
   "scripts": {
     "build": "pnpm --dir frontend build",
-    "dev": "pnpm build && wrangler dev --assets ./frontend/dist",
+    "dev": "pnpm build && cf dev",
     "deploy": "pnpm build && node scripts/deploy-worker.js",
-    "logs": "wrangler tail",
-    "preview": "pnpm build && wrangler dev --assets ./frontend/dist",
+    "logs": "cf observability tail --worker shorten-url",
+    "preview": "pnpm build && cf dev",
     "publish:npmjs": "pnpm publish --registry https://registry.npmjs.org",
     "publish:github": "pnpm publish --registry https://npm.pkg.github.com",
     "format": "prettier --write .",
@@ -39,10 +39,11 @@
     "node": ">=24.0.0"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "2.0.3",
+    "cf": "1.1.0",
     "prettier": "^3.7.4",
     "vite": "7.3.6",
-    "vitest": "^5.0.0",
-    "wrangler": "^4.120.0"
+    "vitest": "^5.0.0"
   },
   "pnpm": {
     "overrides": {

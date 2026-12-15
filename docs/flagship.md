@@ -8,8 +8,8 @@ existing shortening page and redirect behavior.
 
 ## Provisioning
 
-1. Create a Flagship app and replace the placeholder in the `[[flagship]]`
-   block in `wrangler.toml` (see `wrangler.toml.example`).
+1. Create a Flagship app and set `FLAGSHIP_APP_ID` to its ID. When that variable
+   is set, `cloudflare.config.ts` binds the `FLAGS` binding (see `cloudflare.config.example.ts`).
 2. Create the JSON flag `shorten-routing`. Variations must be objects with a
    single `url` field. Rules can target the `country` attribute with `in` and
    two-letter country codes, apply a percentage rollout, or combine both.

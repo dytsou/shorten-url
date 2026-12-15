@@ -32,19 +32,19 @@ For a clean local setup, install both declared packages and use the root command
 ```bash
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm --dir frontend install --frozen-lockfile --ignore-scripts
-cp wrangler.toml.example wrangler.toml
-# Set a real LINKS namespace, a TOKENS namespace, and PATTERN_SECRET in wrangler.toml or secrets.
+cp cloudflare.config.example.ts cloudflare.config.ts
+# Set real LINKS and TOKENS namespace IDs in cloudflare.config.ts, and set PATTERN_SECRET as a Worker secret.
 pnpm build
 pnpm dev
 ```
 
-`pnpm dev`, `pnpm preview`, and `pnpm deploy` build `frontend/dist` before running Wrangler. The production Worker serves the UI at `GET /shorten`, the bundled documentation landing page at `GET /`, the usage guide at `GET /about`, and the API reference at `GET /api/`. Shortening requests stay at `POST /`, and protected settings APIs stay under `/settings/api/*`.
+`pnpm dev`, `pnpm preview`, and `pnpm deploy` build `frontend/dist` before running `cf`. The production Worker serves the UI at `GET /shorten`, the bundled documentation landing page at `GET /`, the usage guide at `GET /about`, and the API reference at `GET /api/`. Shortening requests stay at `POST /`, and protected settings APIs stay under `/settings/api/*`.
 
 Production should use a custom hostname and set `workers_dev = false`. Keep `CLOUDFLARE_API_TOKEN`, `PATTERN_SECRET`, `FLAGSHIP_API_TOKEN`, and provider credentials in Cloudflare/GitHub secrets, never Vite metadata or tracked configuration. `FRONTEND_URL` and `FRONTEND_PAGES_BASE` are only needed for separately hosted legacy error/interstitial pages.
 
 The Worker deployment workflow reads the non-secret GitHub variables
 `LINKS_KV_NAMESPACE_ID` and `TOKENS_KV_NAMESPACE_ID`, plus the
-`CLOUDFLARE_API_TOKEN` secret, to create its ignored `wrangler.toml` at build
+`CLOUDFLARE_API_TOKEN` secret, to create its ignored `cloudflare.config.ts` at build
 time.
 
 ### Prerequisites
@@ -64,7 +64,7 @@ The button deploys the Worker; it does not publish `docs/`. Connect the created 
 
 ### 2. Alternative: Manual Worker Deployment
 
-Clone the repository and install the pinned Wrangler version:
+Clone the repository and install the pinned dependencies:
 
 ```bash
 git clone https://github.com/dytsou/shorten-url.git
@@ -73,23 +73,23 @@ corepack enable
 pnpm install
 ```
 
-The Worker serves the product UI from `ASSETS`. To deploy manually, install both packages, create the local Wrangler file from the tracked example, set the `LINKS` and `TOKENS` namespace IDs, then build and deploy:
+The Worker serves the product UI from `ASSETS`. To deploy manually, install both packages, create the local `cloudflare.config.ts` from the tracked example, set the `LINKS` and `TOKENS` namespace IDs, then build and deploy:
 
 ```bash
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm --dir frontend install --frozen-lockfile --ignore-scripts
-cp wrangler.toml.example wrangler.toml
+cp cloudflare.config.example.ts cloudflare.config.ts
 # Set the LINKS and TOKENS namespace IDs.
 cp .env.example .env
 # Edit SPECIAL_REDIRECT_RULES in .env; keep one [path, URL] rule per line.
 pnpm build
-pnpm exec wrangler login
+pnpm exec cf auth login
 pnpm deploy
 ```
 
 `pnpm deploy` reads the multiline `.env` value and sends it to the Worker. The automatic GitHub Actions deployment reads the same `SPECIAL_REDIRECT_RULES` value from the `production` environment variable, so set that variable there when using release or workflow-triggered deployments.
 
-The `LINKS` binding in `wrangler.toml` omits an account-specific namespace ID so Wrangler can provision it. To use an existing KV namespace, create it with `pnpm exec wrangler kv namespace create LINKS` and set its ID in `wrangler.toml` before deploying.
+Create the `LINKS` and `TOKENS` namespaces with `pnpm exec cf kv namespaces create LINKS` and `pnpm exec cf kv namespaces create TOKENS`, then set their IDs in `cloudflare.config.ts` before deploying.
 
 ### 3. Optional: Publish Documentation to Cloudflare Pages
 
@@ -170,14 +170,14 @@ Grants for owner and member tokens are defined in `src/lib/auth.js`. Revoke a to
 2. Store it as a Worker secret:
 
 ```bash
-pnpm exec wrangler secret put SAFE_BROWSING_API_KEY
+pnpm exec cf workers secrets update SAFE_BROWSING_API_KEY
 ```
 
 The Worker reads this secret at runtime. The key is not stored in `config/config.js`.
 
 ### Analytics Integration
 
-Click analytics is not implemented, and the `analytics` object in `config/config.js` is not used by the Worker. Cloudflare Worker logs and traces are enabled in `wrangler.toml`.
+Click analytics is not implemented, and the `analytics` object in `config/config.js` is not used by the Worker. Cloudflare Worker logs and traces are enabled in `cloudflare.config.ts`.
 
 ### Custom Error Pages
 
@@ -261,7 +261,7 @@ Targeting rules are evaluated by ascending priority. Conditions in a rule are co
 ### Local Development
 
 ```bash
-# Start local development server (see wrangler.toml for port / host)
+# Start local development server (`pnpm exec cf dev --port 8787` sets the port)
 pnpm dev
 
 # Replace TOKEN with a member token issued from /admin/manage/
@@ -271,7 +271,7 @@ curl -X POST http://localhost:8787/ \
   -d '{"url": "https://example.com"}'
 ```
 
-The Worker combines built-in defaults with non-secret Wrangler variables; keep credentials in Wrangler secrets. Run `pnpm test` to execute the Worker tests.
+The Worker combines built-in defaults with non-secret bindings in `cloudflare.config.ts`; keep credentials in Worker secrets. Run `pnpm test` to execute the Worker tests.
 
 ### File Structure
 
@@ -291,7 +291,7 @@ shorten-url/
 ├── config/
 │   ├── config.js            # Existing deployment template
 │   └── config.example.js    # Configuration example
-├── wrangler.toml.example    # Wrangler deployment template
+├── cloudflare.config.example.ts  # cf deployment template
 ├── .github/                # GitHub workflows and templates
 ├── .gitignore              # Ignores local-only files
 └── README.md               # This file
@@ -299,7 +299,7 @@ shorten-url/
 
 ## Security Considerations
 
-- Keep API keys out of version control; store them with Wrangler secrets
+- Keep API keys out of version control; store them as Worker secrets
 - Issue member tokens with the narrowest grants you need, and revoke them on `/admin/manage/` when they are no longer used
 - The Worker has no built-in per-IP rate limit or blocked-domain list
 - Consider enabling Google Safe Browsing for redirect destinations
@@ -316,9 +316,9 @@ shorten-url/
 
 **Worker deployment fails:**
 
-- Confirm `src/worker.js`, `wrangler.toml.example`, and `frontend/` are present
+- Confirm `src/worker.js`, `cloudflare.config.example.ts`, and `frontend/` are present
 - Build the frontend so `frontend/dist/index.html` exists
-- Ensure the `LINKS` KV namespace ID in `wrangler.toml` is valid
+- Ensure the `LINKS` KV namespace ID in `cloudflare.config.ts` is valid
 - Ensure KV namespace ID is correct
 - Verify you're logged into the correct Cloudflare account
 
@@ -364,7 +364,7 @@ If you encounter any issues or have questions:
 - [ ] Build the React frontend into `frontend/dist`
 - [ ] Deployed `docs/` to Cloudflare Pages
 - [ ] Created Cloudflare KV namespace
-- [ ] Configured `wrangler.toml` with correct KV namespace ID
+- [ ] Configured `cloudflare.config.ts` with correct KV namespace IDs
 - [ ] Set `PATTERN_SECRET` and create the first owner token
 - [ ] Deployed the Worker using `pnpm deploy`
 - [ ] Tested URL shortening at `POST /`

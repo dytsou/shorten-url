@@ -8,9 +8,6 @@ config.js
 .env.test.local
 .env.production.local
 
-# Wrangler (Cloudflare Workers CLI) files
-.wrangler/
-
 # Node.js dependencies
 node_modules/
 npm-debug.log*
@@ -134,3 +131,10 @@ out/
 # Cloudflare Workers specific
 worker.dev.js
 *.dev.js
+
+# cf build output and the generated Worker config
+.cloudflare/
+cloudflare.config.ts
+
+# Local Worker secrets
+.dev.vars

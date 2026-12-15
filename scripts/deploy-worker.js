@@ -17,23 +17,13 @@ try {
 }
 
 const command = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
-const result = spawnSync(
-  command,
-  [
-    "exec",
-    "wrangler",
-    "deploy",
-    "--config",
-    "wrangler.toml",
-    "--keep-vars",
-    "--var",
-    `SPECIAL_REDIRECT_RULES:${deploymentRules}`
-  ],
-  { stdio: "inherit", env: process.env }
-);
+const result = spawnSync(command, ["exec", "cf", "deploy"], {
+  stdio: "inherit",
+  env: { ...process.env, SPECIAL_REDIRECT_RULES: deploymentRules },
+});
 
 if (result.error) {
-  console.error(`Could not start Wrangler deploy: ${result.error.message}`);
+  console.error(`Could not start cf deploy: ${result.error.message}`);
   process.exit(1);
 }
 process.exit(result.status ?? 1);

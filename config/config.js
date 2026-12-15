@@ -70,7 +70,7 @@ const config = {
 
   // KV Storage Configuration (Cloudflare Workers)
   storage: {
-    // KV namespace binding name (must match wrangler.toml)
+    // KV namespace binding name (must match cloudflare.config.ts)
     binding_name: "LINKS",
   },
 
