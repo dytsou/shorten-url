@@ -96,13 +96,15 @@ The Worker returns short URLs using the request's origin, so configure its publi
 
 ## 🔀 Short link routing
 
-Each short key can send visitors to one of three kinds of destinations:
+`POST /` can create three kinds of short links. Each can have a `fallback` URL:
 
-- **Single**: one URL, as before.
-- **A/B split**: up to four URLs with weights (1 to 100). A visitor keeps the same destination through a `shorten_url_visitor` cookie, so refreshing does not switch them.
-- **IP rules**: up to five IP addresses or CIDR ranges (IPv4 or IPv6), checked in order. The first match wins. Everyone else goes to the default URL. The client address comes from `CF-Connecting-IP`.
+- **Single** (`mode: "single"`, the default): `url` is the destination.
+- **A/B split** (`mode: "ab"`): `variants` is a list of up to four `{url, weight}` objects. Weights are whole numbers from 1 to 100. A visitor keeps the same destination through a `shorten_url_visitor` cookie.
+- **IP rules** (`mode: "ip"`): `rules` is a list of up to five `{cidr, url}` objects, IPv4 or IPv6, checked in order. The first match wins. Everyone else goes to `url` (the default, and also the fallback).
 
-Manage them at `/shorten/links` after signing in. The page lists existing keys (hash keys used for duplicate detection are hidden) and edits or deletes them. Changes can take about a minute to reach every location.
+Set `enabled: false` to create a link that is switched off. A disabled link redirects to its `fallback`, or returns 404 when it has none.
+
+Sign in and open `/shorten/links` to create, edit, enable, disable, or delete links without the API. Changes can take about a minute to reach every location.
 
 ## 🔑 Access Tokens
 

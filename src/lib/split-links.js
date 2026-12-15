@@ -5,37 +5,91 @@ export const MAX_VARIANTS = 4;
 export const MAX_WEIGHT = 100;
 export const MAX_IP_RULES = 5;
 
+export function singleLink(url, enabled = true, fallback = null) {
+  return { type: "single", url, enabled, fallback };
+}
+
+export function splitLink(variants, enabled = true, fallback = null) {
+  return { type: "split", variants, enabled, fallback };
+}
+
+export function rulesLink(rules, fallback, enabled = true) {
+  return { type: "rules", rules, fallback, enabled };
+}
+
 export function parseLinkValue(value) {
   if (typeof value === "string" && value.startsWith("{")) {
     try {
       const parsed = JSON.parse(value);
+      const enabled = parsed?.enabled !== false;
+      const fallback =
+        typeof parsed?.fallback === "string" && parsed.fallback ? parsed.fallback : null;
+      if (parsed?.kind === "single" && typeof parsed.url === "string") {
+        return singleLink(parsed.url, enabled, fallback);
+      }
       if (parsed?.kind === "split" && Array.isArray(parsed.variants)) {
-        return { type: "split", variants: parsed.variants };
+        return splitLink(parsed.variants, enabled, fallback);
       }
       if (
         parsed?.kind === "rules" &&
         Array.isArray(parsed.rules) &&
         typeof parsed.fallback === "string"
       ) {
-        return { type: "rules", rules: parsed.rules, fallback: parsed.fallback };
+        return rulesLink(parsed.rules, parsed.fallback, enabled);
       }
     } catch {
-      return { type: "single", url: value };
+      return singleLink(value);
     }
   }
-  return { type: "single", url: value };
+  return singleLink(value);
 }
 
-export function encodeSplitValue(variants) {
-  if (variants.length === 1) return variants[0].url;
+export function encodeLinkValue(link) {
+  if (link.type === "single") {
+    if (link.enabled && !link.fallback) return link.url;
+    return JSON.stringify({
+      kind: "single",
+      url: link.url,
+      enabled: link.enabled,
+      ...(link.fallback ? { fallback: link.fallback } : {}),
+    });
+  }
+  if (link.type === "split") {
+    if (link.variants.length === 1) {
+      return encodeLinkValue(singleLink(link.variants[0].url, link.enabled, link.fallback));
+    }
+    return JSON.stringify({
+      kind: "split",
+      variants: link.variants.map(({ url, weight }) => ({ url, weight })),
+      enabled: link.enabled,
+      ...(link.fallback ? { fallback: link.fallback } : {}),
+    });
+  }
   return JSON.stringify({
-    kind: "split",
-    variants: variants.map(({ url, weight }) => ({ url, weight })),
+    kind: "rules",
+    rules: link.rules,
+    fallback: link.fallback,
+    enabled: link.enabled,
   });
 }
 
-export function encodeRulesValue(rules, fallback) {
-  return JSON.stringify({ kind: "rules", rules, fallback });
+export function encodeSplitValue(variants, enabled = true, fallback = null) {
+  return encodeLinkValue(splitLink(variants, enabled, fallback));
+}
+
+export function encodeRulesValue(rules, fallback, enabled = true) {
+  return encodeLinkValue(rulesLink(rules, fallback, enabled));
+}
+
+export function setLinkEnabled(value, enabled) {
+  return encodeLinkValue({ ...parseLinkValue(value), enabled });
+}
+
+export function validateFallback(value) {
+  const url = String(value ?? "").trim();
+  if (!url) return { ok: true, fallback: null };
+  if (!isValidUrl(url)) return { ok: false, errors: [`Invalid fallback URL: ${url}`] };
+  return { ok: true, fallback: url };
 }
 
 export function validateVariants(rows) {

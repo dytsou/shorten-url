@@ -4,9 +4,12 @@ import { isValidCustomSlug } from "./validate.js";
 import {
   MAX_IP_RULES,
   MAX_VARIANTS,
+  encodeLinkValue,
   encodeRulesValue,
   encodeSplitValue,
   parseLinkValue,
+  singleLink,
+  validateFallback,
   validateIpRules,
   validateVariants,
 } from "./split-links.js";
@@ -74,6 +77,7 @@ function draftFromLink(key, value) {
     });
     draft.fallback = link.fallback;
   }
+  draft.fallback = link.type === "rules" ? link.fallback : (link.fallback ?? "");
   return draft;
 }
 
@@ -103,18 +107,27 @@ function isShortLinkKey(name, worker) {
 
 function describeLink(value) {
   const link = parseLinkValue(value);
-  if (link.type === "single") return { label: "Single", details: escapeHtml(link.url) };
-  if (link.type === "split") {
+  let label;
+  let lines;
+  if (link.type === "single") {
+    label = "Single";
+    lines = [escapeHtml(link.url)];
+  } else if (link.type === "split") {
+    label = "A/B split";
     const total = link.variants.reduce((sum, variant) => sum + variant.weight, 0);
-    const lines = link.variants.map(
+    lines = link.variants.map(
       (variant) =>
         `${escapeHtml(variant.url)} <span class="muted">${((variant.weight / total) * 100).toFixed(1)}%</span>`
     );
-    return { label: "A/B split", details: lines.join("<br>") };
+  } else {
+    label = "IP rules";
+    lines = link.rules.map((rule) => `${escapeHtml(rule.cidr)} → ${escapeHtml(rule.url)}`);
+    lines.push(`<span class="muted">everyone else →</span> ${escapeHtml(link.fallback)}`);
   }
-  const lines = link.rules.map((rule) => `${escapeHtml(rule.cidr)} → ${escapeHtml(rule.url)}`);
-  lines.push(`<span class="muted">everyone else →</span> ${escapeHtml(link.fallback)}`);
-  return { label: "IP rules", details: lines.join("<br>") };
+  if (link.type !== "rules" && link.fallback) {
+    lines.push(`<span class="muted">when disabled →</span> ${escapeHtml(link.fallback)}`);
+  }
+  return { label, details: lines.join("<br>"), enabled: link.enabled };
 }
 
 function pageHtml({ page, homePath, draft, editing, rows, nextCursor, notice, error }) {
@@ -141,10 +154,14 @@ function pageHtml({ page, homePath, draft, editing, rows, nextCursor, notice, er
       const described = describeLink(value);
       return `<tr>
         <td><a href="/${escapeHtml(key)}">/${escapeHtml(key)}</a></td>
-        <td>${described.label}</td>
+        <td>${described.label}<br><span class="${described.enabled ? "on" : "off"}">${described.enabled ? "Enabled" : "Disabled"}</span></td>
         <td>${described.details}</td>
         <td class="actions">
           <a href="${escapeHtml(page)}?edit=${encodeURIComponent(key)}">Edit</a>
+          <form method="post" action="${escapeHtml(page)}/toggle">
+            <input type="hidden" name="key" value="${escapeHtml(key)}" />
+            <button type="submit" class="secondary">${described.enabled ? "Disable" : "Enable"}</button>
+          </form>
           <form method="post" action="${escapeHtml(page)}/delete">
             <input type="hidden" name="key" value="${escapeHtml(key)}" />
             <button type="submit" class="danger">Delete</button>
@@ -216,7 +233,7 @@ function pageHtml({ page, homePath, draft, editing, rows, nextCursor, notice, er
           ${variantRows}
           <h2>IP rules (first match wins)</h2>
           ${ruleRows}
-          <label for="fallback">Default for everyone else</label>
+          <label for="fallback">Fallback (used when this link is disabled; for IP rules, also the default)</label>
           <input id="fallback" name="fallback" type="url" value="${escapeHtml(draft.fallback)}" />
           <div style="margin-top: 14px"><button type="submit">Save link</button></div>
         </form>
@@ -292,19 +309,23 @@ async function saveLink(ctx, request, env, form) {
   if (editing && existing === null) return fail("That link no longer exists.", 404);
   if (!editing && existing !== null) return fail("That key already exists.", 409);
 
+  const enabled = existing === null ? true : parseLinkValue(existing).enabled;
+  const fallbackCheck = validateFallback(draft.fallback);
+  if (!fallbackCheck.ok) return fail(fallbackCheck.errors.join(" "));
+
   let value;
   if (draft.mode === "single") {
     const checked = validateVariants([{ url: draft.variants[0].url, weight: "100" }]);
     if (!checked.ok) return fail(checked.errors.join(" "));
-    value = checked.variants[0].url;
+    value = encodeLinkValue(singleLink(checked.variants[0].url, enabled, fallbackCheck.fallback));
   } else if (draft.mode === "ab") {
     const checked = validateVariants(draft.variants);
     if (!checked.ok) return fail(checked.errors.join(" "));
-    value = encodeSplitValue(checked.variants);
+    value = encodeSplitValue(checked.variants, enabled, fallbackCheck.fallback);
   } else {
     const checked = validateIpRules(draft.rules, draft.fallback);
     if (!checked.ok) return fail(checked.errors.join(" "));
-    value = encodeRulesValue(checked.rules, checked.fallback);
+    value = encodeRulesValue(checked.rules, checked.fallback, enabled);
   }
 
   if (existing !== null) await releaseReverseIndex(kv, existing, key);
@@ -323,6 +344,22 @@ async function deleteLink(ctx, request, env, form) {
   await releaseReverseIndex(kv, existing, key);
   await kv.delete(key);
   return redirect(`${page}?notice=${encodeURIComponent(`Deleted /${key}.`)}`);
+}
+
+async function toggleLink(ctx, request, env, form) {
+  const { kv, page } = ctx;
+  const auth = await authorizeRequest(request, env, WRITE_GRANT);
+  if (!auth.ok) return new Response(auth.message, { status: auth.status });
+  const key = String(form.get("key") ?? "");
+  const existing = await kv.get(key);
+  if (existing === null)
+    return redirect(`${page}?error=${encodeURIComponent("That link no longer exists.")}`);
+  const next = { ...parseLinkValue(existing), enabled: !parseLinkValue(existing).enabled };
+  if (!next.enabled) await releaseReverseIndex(kv, existing, key);
+  await kv.put(key, encodeLinkValue(next));
+  return redirect(
+    `${page}?notice=${encodeURIComponent(`${next.enabled ? "Enabled" : "Disabled"} /${key}.`)}`
+  );
 }
 
 export async function handleLinksPage(
@@ -349,5 +386,6 @@ export async function handleLinksPage(
   const form = await request.formData();
   if (url.pathname === `${page}/save`) return saveLink(ctx, request, env, form);
   if (url.pathname === `${page}/delete`) return deleteLink(ctx, request, env, form);
+  if (url.pathname === `${page}/toggle`) return toggleLink(ctx, request, env, form);
   return new Response("Not found", { status: 404 });
 }

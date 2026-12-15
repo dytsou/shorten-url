@@ -94,6 +94,7 @@ describe("short-link management page", () => {
         { url: A, weight: 70 },
         { url: B, weight: 30 },
       ],
+      enabled: true,
     });
   });
 
@@ -114,6 +115,7 @@ describe("short-link management page", () => {
       kind: "rules",
       rules: [{ cidr: "203.0.113.0/24", url: "https://vip.example/" }],
       fallback: A,
+      enabled: true,
     });
   });
 
@@ -179,5 +181,28 @@ describe("short-link management page", () => {
     );
     expect(response.status).toBe(403);
     expect(await env.LINKS.get("x")).toBeNull();
+  });
+});
+
+describe("enable and disable on the management page", () => {
+  function toggle(cookie, key) {
+    return new Request(`${ORIGIN}/shorten/links/toggle`, {
+      method: "POST",
+      headers: { cookie, origin: ORIGIN, "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ key }).toString(),
+    });
+  }
+
+  it("disables a plain link as a stored envelope and enables it back to a plain URL", async () => {
+    const { env, cookie } = await session();
+    env.LINKS = createLinksKv({ promo: A });
+    await run(toggle(cookie, "promo"), env);
+    expect(JSON.parse(await env.LINKS.get("promo"))).toMatchObject({
+      kind: "single",
+      url: A,
+      enabled: false,
+    });
+    await run(toggle(cookie, "promo"), env);
+    expect(await env.LINKS.get("promo")).toBe(A);
   });
 });

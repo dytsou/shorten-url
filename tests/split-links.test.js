@@ -15,6 +15,8 @@ describe("link values", () => {
     expect(parseLinkValue("https://a.example/")).toEqual({
       type: "single",
       url: "https://a.example/",
+      enabled: true,
+      fallback: null,
     });
   });
 
@@ -38,7 +40,12 @@ describe("link values", () => {
   });
 
   it("treats malformed JSON as a plain value", () => {
-    expect(parseLinkValue("{not json")).toEqual({ type: "single", url: "{not json" });
+    expect(parseLinkValue("{not json")).toEqual({
+      type: "single",
+      url: "{not json",
+      enabled: true,
+      fallback: null,
+    });
   });
 });
 
