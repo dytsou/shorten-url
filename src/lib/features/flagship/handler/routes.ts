@@ -1,13 +1,14 @@
-import { parseCookie, stringifySetCookie } from 'cookie'
 import type { AuthResult } from '../../../middleware/auth.ts'
+import { persistentCookie, readCookie } from '../../../shared/cookies.ts'
 import { flagEvaluationFields, log } from '../../../shared/observability.ts'
+import { isPathWithin } from '../../../shared/paths.ts'
 import type { Responses } from '../../../shared/responses.ts'
 import {
   type ContextAttribute,
   FLAGSHIP_CONTEXT_ATTRIBUTES,
 } from '../domain/index.ts'
 import type { FlagshipAdapter } from '../service/index.ts'
-import { createFlagManagement } from './settings.ts'
+import { createFlagManagement, type FlagManagement } from './settings.ts'
 
 const TARGETING_KEY_COOKIE = 'shorten-url-targeting-key'
 const TARGETING_KEY_PATTERN = /^[A-Za-z0-9_-]{16,128}$/
@@ -35,12 +36,17 @@ export interface FlagRoutes {
   ): Promise<Response | null>
 }
 
-function normalizePrefix(prefix: string): string {
-  return `/${String(prefix || '').replace(/^\/|\/$/g, '')}`
+export interface FlagRoutesDependencies {
+  prefix: string
+  shorteningPath: string
+  shortener: Pick<Responses, 'jsonResponse'>
+  adapter: FlagshipAdapter
+  authorize: (request: Request) => Promise<AuthResult>
+  createTargetingKey?: () => string
 }
 
-function isPathWithin(path: string, prefix: string): boolean {
-  return path === prefix || path.startsWith(`${prefix}/`)
+function normalizePrefix(prefix: string): string {
+  return `/${String(prefix || '').replace(/^\/|\/$/g, '')}`
 }
 
 function managementRoute(path: string, apiPrefix: string): string {
@@ -55,9 +61,7 @@ function managementRoute(path: string, apiPrefix: string): string {
 }
 
 function targetingKeyFromRequest(request: Request): string | null {
-  const value = parseCookie(request.headers.get('Cookie') ?? '')[
-    TARGETING_KEY_COOKIE
-  ]
+  const value = readCookie(request, TARGETING_KEY_COOKIE)
   return value && TARGETING_KEY_PATTERN.test(value) ? value : null
 }
 
@@ -103,15 +107,7 @@ function setTargetingKeyCookie(
   const headers = new Headers(response.headers)
   headers.append(
     'Set-Cookie',
-    stringifySetCookie({
-      name: TARGETING_KEY_COOKIE,
-      value: targetingKey,
-      maxAge: 31536000,
-      path: '/',
-      httpOnly: true,
-      secure: true,
-      sameSite: 'lax',
-    }),
+    persistentCookie(TARGETING_KEY_COOKIE, targetingKey),
   )
   return new Response(response.body, {
     status: response.status,
@@ -120,55 +116,58 @@ function setTargetingKeyCookie(
   })
 }
 
-export function createFlagRoutes({
-  prefix,
-  shorteningPath,
-  shortener,
-  adapter,
-  authorize,
-  createTargetingKey = () => crypto.randomUUID(),
-}: {
-  prefix: string
-  shorteningPath: string
-  shortener: Pick<Responses, 'jsonResponse'>
-  adapter: FlagshipAdapter
-  authorize: (request: Request) => Promise<AuthResult>
-  createTargetingKey?: () => string
-}): FlagRoutes {
-  const settingsPrefix = normalizePrefix(prefix)
-  const management = createFlagManagement({
-    adapter,
-    responses: shortener as Responses,
-    authorize,
-  })
-  const apiPrefix = `${settingsPrefix}/api`
+export class FlagRoutesService implements FlagRoutes {
+  readonly settingsPrefix: string
+  readonly apiPrefix: string
+  readonly shorteningPath: string
+  readonly shortener: Pick<Responses, 'jsonResponse'>
+  readonly adapter: FlagshipAdapter
+  readonly management: FlagManagement
+  readonly createTargetingKey: () => string
 
-  function handleSettings(
+  constructor(
+    dependencies: FlagRoutesDependencies,
+    management: FlagManagement,
+  ) {
+    this.settingsPrefix = normalizePrefix(dependencies.prefix)
+    this.apiPrefix = `${this.settingsPrefix}/api`
+    this.shorteningPath = dependencies.shorteningPath
+    this.shortener = dependencies.shortener
+    this.adapter = dependencies.adapter
+    this.management = management
+    this.createTargetingKey =
+      dependencies.createTargetingKey ?? (() => crypto.randomUUID())
+  }
+
+  handleSettings(
     request: Request,
     path: string,
   ): Response | Promise<Response> | null {
-    if (!isPathWithin(path, settingsPrefix)) return null
-    if (!isPathWithin(path, apiPrefix)) {
-      return shortener.jsonResponse(
+    if (!isPathWithin(path, this.settingsPrefix)) return null
+    if (!isPathWithin(path, this.apiPrefix)) {
+      return this.shortener.jsonResponse(
         { status: 404, message: 'Settings route not found' },
         404,
       )
     }
-    return management.handle(request, managementRoute(path, apiPrefix))
+    return this.management.handle(
+      request,
+      managementRoute(path, this.apiPrefix),
+    )
   }
 
-  async function evaluateShortening(
+  async evaluateShortening(
     request: Request,
     path: string,
     fallbackResponse?: () => Promise<Response>,
   ): Promise<Response | null> {
     if (request.method !== 'GET') return null
-    if (path !== shorteningPath) return null
+    if (path !== this.shorteningPath) return null
     const country = request.cf?.country
     const existingTargetingKey = targetingKeyFromRequest(request)
-    const targetingKey = existingTargetingKey || createTargetingKey()
+    const targetingKey = existingTargetingKey || this.createTargetingKey()
     const context = contextFromRequest(request)
-    const decision = await adapter.evaluate(country, {
+    const decision = await this.adapter.evaluate(country, {
       targetingKey,
       ...(Object.keys(context).length ? { context } : {}),
     })
@@ -182,6 +181,15 @@ export function createFlagRoutes({
     if (!response || existingTargetingKey) return response
     return setTargetingKeyCookie(response, targetingKey)
   }
+}
 
-  return { handleSettings, evaluateShortening }
+export function createFlagRoutes(
+  dependencies: FlagRoutesDependencies,
+): FlagRoutes {
+  const management = createFlagManagement({
+    adapter: dependencies.adapter,
+    responses: dependencies.shortener as Responses,
+    authorize: dependencies.authorize,
+  })
+  return new FlagRoutesService(dependencies, management)
 }

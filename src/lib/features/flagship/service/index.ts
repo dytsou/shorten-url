@@ -1,5 +1,4 @@
-export * from './adapter.ts'
+export * from './client.ts'
 export * from './decision.ts'
 export * from './errors.ts'
-export * from './management.ts'
 export * from './types.ts'
