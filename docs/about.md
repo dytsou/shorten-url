@@ -27,11 +27,10 @@ The Worker does not implement click analytics, per-IP rate limiting, or blocked-
 
 The product UI is React source in `frontend/`, compiled to `frontend/dist`, and served by the Worker through its `ASSETS` binding. Worker routing and APIs remain in `src/`; the separate Cloudflare Pages site publishes documentation from `docs/`. `docs/index.html` is not a product asset.
 
-For a clean local setup, install both declared packages and use the root commands:
+For a clean local setup, install the declared packages and use the root commands:
 
 ```bash
 pnpm install --frozen-lockfile --ignore-scripts
-pnpm --dir frontend install --frozen-lockfile --ignore-scripts
 pnpm build
 pnpm dev
 ```
@@ -68,11 +67,10 @@ corepack enable
 pnpm install
 ```
 
-The Worker serves the product UI from `ASSETS`. To deploy manually, install both packages, set the values in `.env`, then build and deploy:
+The Worker serves the product UI from `ASSETS`. To deploy manually, install dependencies, set the values in `.env`, then build and deploy:
 
 ```bash
 pnpm install --frozen-lockfile --ignore-scripts
-pnpm --dir frontend install --frozen-lockfile --ignore-scripts
 pnpm build
 pnpm exec cf auth login
 pnpm run deploy
