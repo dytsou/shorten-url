@@ -11,11 +11,3 @@ export const DELETE_GRANT: Grant = {
   method: 'POST',
   path: '/settings/api/links/delete',
 }
-
-export const PAGE_SIZE = 50
-
-export const PAGE_HEADERS = {
-  'content-type': 'text/html;charset=UTF-8',
-  'cache-control': 'no-store',
-  'x-robots-tag': 'noindex',
-}

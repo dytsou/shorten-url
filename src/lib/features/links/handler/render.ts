@@ -1,16 +1,10 @@
-import type { WorkerSettings } from '../../../shared/types.ts'
-import {
-  blankDraft,
-  type Draft,
-  draftFromLink,
-  isShortLinkKey,
-} from '../domain/draft.ts'
+import { HTML_PAGE_HEADERS } from '../../../shared/http.ts'
+import { blankDraft, type Draft, draftFromLink } from '../domain/draft.ts'
+import type { LinkAdmin } from '../service/admin.ts'
 import { pageHtml } from '../view/page.ts'
-import { PAGE_HEADERS, PAGE_SIZE } from './constants.ts'
 
 export interface PageContext {
-  kv: KVNamespace
-  worker: WorkerSettings
+  admin: LinkAdmin
   page: string
   homePath: string
 }
@@ -29,24 +23,12 @@ export async function renderPage(
   options: RenderOptions = {},
   status = 200,
 ): Promise<Response> {
-  const { kv, worker, page, homePath } = ctx
-  const listed = await kv.list({
-    limit: PAGE_SIZE,
-    cursor: options.cursor || undefined,
-  })
-  const keys = listed.keys
-    .map((item) => item.name)
-    .filter((name) => isShortLinkKey(name, worker))
-  const rows: Array<{ key: string; value: string }> = []
-  for (const key of keys) {
-    const value = await kv.get(key)
-    if (value !== null) rows.push({ key, value })
-  }
-  const nextCursor = listed.list_complete ? '' : (listed.cursor ?? '')
+  const { admin, page, homePath } = ctx
+  const listing = await admin.listLinks(options.cursor ?? '')
   let draft = options.draft ?? blankDraft()
   let editing = Boolean(options.editing)
   if (!options.draft && options.editKey) {
-    const current = await kv.get(options.editKey)
+    const current = await admin.find(options.editKey)
     if (current !== null) {
       draft = draftFromLink(options.editKey, current)
       editing = true
@@ -58,11 +40,11 @@ export async function renderPage(
       homePath,
       draft,
       editing,
-      rows,
-      nextCursor,
+      rows: listing.rows,
+      nextCursor: listing.nextCursor,
       notice: options.notice ?? '',
       error: options.error ?? '',
     }),
-    { status, headers: PAGE_HEADERS },
+    { status, headers: HTML_PAGE_HEADERS },
   )
 }

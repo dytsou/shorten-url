@@ -1,6 +1,16 @@
+import { z } from 'zod'
 import { HASH_KEY } from '../../../shared/link/constants.ts'
-import { parseLinkValue } from '../../../shared/link/index.ts'
+import {
+  encodeLinkValue,
+  encodeRulesValue,
+  encodeSplitValue,
+  parseLinkValue,
+  singleLink,
+  validateIpRules,
+  validateSplit,
+} from '../../../shared/link/index.ts'
 import type { WorkerSettings } from '../../../shared/types.ts'
+import { isValidUrl } from '../../../shared/validate.ts'
 
 export type VariantDraft = { url: string; weight: string; enabled: boolean }
 
@@ -13,6 +23,8 @@ export type Draft = {
   rules: RuleDraft[]
   fallback: string
 }
+
+export type EncodeResult = { value: string } | { error: string }
 
 export function blankDraft(): Draft {
   return {
@@ -82,9 +94,40 @@ export function readDraft(form: FormData): Draft {
   }
 }
 
+export function isUpdateIntent(form: FormData): boolean {
+  return String(form.get('intent') ?? 'create') === 'update'
+}
+
+export function formKey(form: FormData): string {
+  return String(form.get('key') ?? '')
+}
+
+export function encodeDraft(draft: Draft, enabled: boolean): EncodeResult {
+  if (draft.mode === 'single') {
+    const url = draft.variants[0]?.url ?? ''
+    if (!url) return { error: 'Add a destination URL.' }
+    if (!isValidUrl(url)) return { error: `Invalid destination URL: ${url}` }
+    return { value: encodeLinkValue(singleLink(url, enabled)) }
+  }
+  if (draft.mode === 'ab') {
+    const checked = validateSplit(draft.variants, draft.fallback)
+    if (!checked.ok) return { error: checked.errors.join(' ') }
+    return {
+      value: encodeSplitValue(checked.variants, enabled, checked.fallback),
+    }
+  }
+  const checked = validateIpRules(draft.rules, draft.fallback)
+  if (!checked.ok) return { error: checked.errors.join(' ') }
+  return { value: encodeRulesValue(checked.rules, checked.fallback, enabled) }
+}
+
 export function isShortLinkKey(
   name: string,
   worker: Pick<WorkerSettings, 'max_custom_slug_length'>,
 ): boolean {
-  return name.length <= worker.max_custom_slug_length && !HASH_KEY.test(name)
+  return z
+    .string()
+    .max(worker.max_custom_slug_length)
+    .refine((key) => !HASH_KEY.test(key))
+    .safeParse(name).success
 }
