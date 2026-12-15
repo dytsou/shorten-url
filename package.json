@@ -6,8 +6,7 @@
   "main": "src/worker.js",
   "scripts": {
     "build": "vite build --config frontend/vite.config.js",
-    "frontend:dev": "vite --config frontend/vite.config.js",
-    "dev": "pnpm build && cf dev",
+    "dev": "pnpm build && concurrently -k -n frontend,worker \"vite build --config frontend/vite.config.js --watch\" \"cf dev\"",
     "deploy": "pnpm build && node scripts/deploy-worker.js",
     "deploy:ci": "pnpm build && cf deploy",
     "logs": "cf observability tail --worker shorten-url",
@@ -49,6 +48,7 @@
     "@cloudflare/vite-plugin": "2.0.3",
     "@vitejs/plugin-react": "6.3.1",
     "cf": "1.1.0",
+    "concurrently": "10.0.7",
     "marked": "18.0.14",
     "vite": "8.4.2",
     "vitest": "^5.1.2"
