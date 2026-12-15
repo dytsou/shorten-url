@@ -1,9 +1,12 @@
 import {
   clientIp,
   matchIpRule,
+  type ParsedLink,
   parseLinkValue,
   pickVariant,
+  type RulesLink,
   readCookie,
+  type SplitLink,
   splitBuckets,
   VISITOR_COOKIE,
   visitorCookie,
@@ -20,6 +23,11 @@ export type RedirectHandler = (
   suffix?: string | null,
 ) => Promise<Response>
 
+interface Resolution {
+  destination: string | null
+  setCookie: string | null
+}
+
 function redirectResponse(
   destination: string,
   setCookie: string | null,
@@ -29,6 +37,63 @@ function redirectResponse(
   }
   if (setCookie) headers['Set-Cookie'] = setCookie
   return new Response(null, { status: 302, headers })
+}
+
+async function isSwitchedOff(
+  routingSwitches: RoutingSwitchesLike,
+  kind: string,
+  key: string,
+): Promise<boolean> {
+  if (await routingSwitches.isOn(kind)) return false
+  log('info', 'redirect.switch_off', { key, kind })
+  return true
+}
+
+async function resolveSplit(
+  link: SplitLink,
+  request: Request,
+  key: string,
+  routingSwitches: RoutingSwitchesLike,
+): Promise<Resolution> {
+  if (await isSwitchedOff(routingSwitches, 'ab', key)) {
+    return { destination: link.fallback, setCookie: null }
+  }
+  const buckets = splitBuckets(link.variants, link.fallback)
+  if (buckets.length === 0) return { destination: null, setCookie: null }
+  const existingVisitor = readCookie(request, VISITOR_COOKIE)
+  const visitorId = existingVisitor ?? crypto.randomUUID()
+  return {
+    destination: await pickVariant(buckets, key, visitorId),
+    setCookie: existingVisitor ? null : visitorCookie(visitorId),
+  }
+}
+
+async function resolveRules(
+  link: RulesLink,
+  request: Request,
+  key: string,
+  routingSwitches: RoutingSwitchesLike,
+): Promise<Resolution> {
+  if (await isSwitchedOff(routingSwitches, 'ip', key)) {
+    return { destination: link.fallback, setCookie: null }
+  }
+  const destination = matchIpRule(link.rules, link.fallback, clientIp(request))
+  return { destination, setCookie: null }
+}
+
+function resolveLink(
+  link: ParsedLink,
+  request: Request,
+  key: string,
+  routingSwitches: RoutingSwitchesLike,
+): Promise<Resolution> {
+  if (link.type === 'split') {
+    return resolveSplit(link, request, key, routingSwitches)
+  }
+  if (link.type === 'rules') {
+    return resolveRules(link, request, key, routingSwitches)
+  }
+  return Promise.resolve({ destination: link.url, setCookie: null })
 }
 
 export function createRedirectHandler({
@@ -67,34 +132,13 @@ export function createRedirectHandler({
         log('info', 'redirect.disabled', { key })
         return notFound()
       }
-      let setCookie: string | null = null
-      let destination: string | null
-      if (link.type === 'split') {
-        if (!(await routingSwitches.isOn('ab'))) {
-          log('info', 'redirect.switch_off', { key, kind: 'ab' })
-          destination = link.fallback
-        } else {
-          const buckets = splitBuckets(link.variants, link.fallback)
-          if (buckets.length === 0) return notFound()
-          const existingVisitor = readCookie(request, VISITOR_COOKIE)
-          const visitorId = existingVisitor ?? crypto.randomUUID()
-          if (!existingVisitor) setCookie = visitorCookie(visitorId)
-          destination = await pickVariant(buckets, key, visitorId)
-        }
-      } else if (link.type === 'rules') {
-        if (!(await routingSwitches.isOn('ip'))) {
-          log('info', 'redirect.switch_off', { key, kind: 'ip' })
-          destination = link.fallback
-        } else {
-          destination = matchIpRule(
-            link.rules,
-            link.fallback,
-            clientIp(request),
-          )
-        }
-      } else {
-        destination = link.url
-      }
+
+      const { destination, setCookie } = await resolveLink(
+        link,
+        request,
+        key,
+        routingSwitches,
+      )
       if (!destination) return notFound()
       const target = params ? destination + params : destination
 
