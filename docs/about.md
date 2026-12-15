@@ -280,10 +280,10 @@ The Worker combines built-in defaults with non-secret bindings in `cloudflare.co
 ```
 shorten-url/
 ├── src/
-│   ├── app/                 # Router that dispatches requests to feature handlers
+│   ├── app/                 # Hono routes, service container, and fallback page flow
 │   ├── middleware/          # Cross-cutting authentication and fetch observability
 │   ├── features/            # One folder per feature: handler, service, view, domain
-│   ├── shared/              # Constants, crypto, config, responses, validation, link model, paths, logging
+│   ├── shared/              # Constants, crypto, config, responses, Zod validation, link model and store, logging
 │   └── worker.ts            # Worker entrypoint
 ├── frontend/               # React product UI, about-page template, and build configuration
 ├── docs/
