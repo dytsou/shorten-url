@@ -1,6 +1,6 @@
+import { HASH_KEY } from '../../../shared/link/constants.ts'
+import { parseLinkValue } from '../../../shared/link/index.ts'
 import type { WorkerSettings } from '../../../shared/types.ts'
-import { HASH_KEY } from './constants.ts'
-import { parseLinkValue } from './index.ts'
 
 export type VariantDraft = { url: string; weight: string; enabled: boolean }
 

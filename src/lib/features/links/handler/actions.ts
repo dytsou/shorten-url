@@ -1,8 +1,5 @@
 import { authorizeRequest } from '../../../middleware/auth.ts'
 import { randomString, sha512Hex } from '../../../shared/crypto.ts'
-import type { WorkerEnv } from '../../../shared/types.ts'
-import { isValidCustomSlug, isValidUrl } from '../../../shared/validate.ts'
-import { readDraft } from '../domain/draft.ts'
 import {
   encodeLinkValue,
   encodeRulesValue,
@@ -12,7 +9,10 @@ import {
   singleLink,
   validateIpRules,
   validateSplit,
-} from '../domain/index.ts'
+} from '../../../shared/link/index.ts'
+import type { WorkerEnv } from '../../../shared/types.ts'
+import { isValidCustomSlug, isValidUrl } from '../../../shared/validate.ts'
+import { readDraft } from '../domain/draft.ts'
 import { DELETE_GRANT, READ_GRANT, WRITE_GRANT } from './constants.ts'
 import { type PageContext, renderPage } from './render.ts'
 

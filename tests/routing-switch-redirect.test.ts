@@ -3,7 +3,7 @@ import { createWorkerHandler } from '../src/lib/app/index.ts'
 import {
   encodeRulesValue,
   encodeSplitValue,
-} from '../src/lib/features/links/domain/index.ts'
+} from '../src/lib/shared/link/index.ts'
 import type { WorkerEnv } from '../src/lib/shared/types.ts'
 import { createWorkerEnvironment } from './mocks/cloudflare-workers.ts'
 import { createLinksKv } from './mocks/links-kv.ts'

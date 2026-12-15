@@ -1,6 +1,6 @@
 import { html } from 'hono/html'
+import { MAX_WEIGHT } from '../../../shared/link/index.ts'
 import type { Draft, RuleDraft, VariantDraft } from '../domain/draft.ts'
-import { MAX_WEIGHT } from '../domain/index.ts'
 import { describeLink } from './describe.ts'
 import { columns, grow, weightCol } from './styles/form.ts'
 import {
