@@ -11,11 +11,16 @@ import type { FlagshipAdapter } from '../service/index.ts'
 import { createFlagManagement, type FlagManagement } from './settings.ts'
 
 const TARGETING_KEY_COOKIE = 'shorten-url-targeting-key'
-const TARGETING_KEY_PATTERN = /^[A-Za-z0-9_-]{16,128}$/
+const TARGETING_KEY_PATTERN = /^[\w-]{16,128}$/
+const EXCLUDED_CONTEXT_ATTRIBUTES: ReadonlySet<string> = new Set([
+  'country',
+  'utmSource',
+  'utmMedium',
+  'utmCampaign',
+])
 const REQUEST_CONTEXT_ATTRIBUTES: ContextAttribute[] =
   FLAGSHIP_CONTEXT_ATTRIBUTES.filter(
-    (attribute) =>
-      !['country', 'utmSource', 'utmMedium', 'utmCampaign'].includes(attribute),
+    (attribute) => !EXCLUDED_CONTEXT_ATTRIBUTES.has(attribute),
   )
 const CAMPAIGN_PARAMETERS: ReadonlyArray<readonly [string, ContextAttribute]> =
   [
@@ -68,7 +73,9 @@ function targetingKeyFromRequest(request: Request): string | null {
 function boundedContextValue(value: unknown, maxLength = 128): string | null {
   if (typeof value !== 'string') return null
   const normalized = value.trim()
-  return normalized && normalized.length <= maxLength ? normalized : null
+  return normalized.length > 0 && normalized.length <= maxLength
+    ? normalized
+    : null
 }
 
 function contextFromRequest(request: Request): Record<string, string> {

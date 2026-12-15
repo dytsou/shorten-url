@@ -19,6 +19,11 @@ export interface PageInput {
   loadError: string
 }
 
+function stateClassFor(loadError: string, forceFallback: boolean): string {
+  if (loadError) return ''
+  return forceFallback ? 'off' : 'on'
+}
+
 export function pageHtml({
   page,
   linksPage,
@@ -35,7 +40,7 @@ export function pageHtml({
         : forceFallback
           ? 'Off. Every link of this type sends visitors to its fallback.'
           : 'On. Links route as configured.'
-      const stateClass = loadError ? '' : forceFallback ? 'off' : 'on'
+      const stateClass = stateClassFor(loadError, forceFallback)
       return `<section class="switch">
         <div>
           <h2>${escapeHtml(label)}</h2>
@@ -50,6 +55,15 @@ export function pageHtml({
       </section>`
     })
     .join('')
+  const noticeBanner = notice
+    ? `<p class="notice" role="status">${escapeHtml(notice)}</p>`
+    : ''
+  const errorBanner = error
+    ? `<p class="error" role="alert">${escapeHtml(error)}</p>`
+    : ''
+  const loadErrorBanner = loadError
+    ? `<p class="error" role="alert">${escapeHtml(loadError)}</p>`
+    : ''
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -92,9 +106,9 @@ export function pageHtml({
       <p><a href="${escapeHtml(homePath)}">← Shorten URL</a> · <a href="${escapeHtml(linksPage)}">Short links</a></p>
       <h1>Routing switches</h1>
       <p class="muted">A switch changes routing for one kind of short link at a time. Switched off, every link of that type sends visitors to its fallback. A link you disable on the Short links page still returns 404.</p>
-      ${notice ? `<p class="notice" role="status">${escapeHtml(notice)}</p>` : ''}
-      ${error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : ''}
-      ${loadError ? `<p class="error" role="alert">${escapeHtml(loadError)}</p>` : ''}
+      ${noticeBanner}
+      ${errorBanner}
+      ${loadErrorBanner}
       ${rows}
     </main>
   </body>

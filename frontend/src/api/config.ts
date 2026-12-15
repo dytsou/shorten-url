@@ -28,11 +28,13 @@ export function readEnv(env: Record<string, unknown>, key: string): string {
   return typeof value === 'string' ? value.trim() : ''
 }
 
+const HTTP_PROTOCOLS: ReadonlySet<string> = new Set(['http:', 'https:'])
+
 const WORKER_ORIGIN_CHECK = z.string().refine((value) => {
   try {
     const url = new URL(value)
     return (
-      ['http:', 'https:'].includes(url.protocol) &&
+      HTTP_PROTOCOLS.has(url.protocol) &&
       !url.username &&
       !url.password &&
       url.pathname === '/' &&

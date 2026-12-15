@@ -43,6 +43,15 @@ export async function pageHtml({
     remaining: remainingWeight(draft),
   })
   const tableRows = linkTableRows(rows, page)
+  const noticeBanner = notice
+    ? html`<p class="${noticeBox}" role="status">${notice}</p>`
+    : ''
+  const errorBanner = error
+    ? html`<p class="${errorBox}" role="alert">${error}</p>`
+    : ''
+  const nextPageLink = nextCursor
+    ? html`<p><a href="${page}?cursor=${encodeURIComponent(nextCursor)}">Next page →</a></p>`
+    : ''
   return resolveCallback(
     await html`<!doctype html>
       <html lang="en">
@@ -58,8 +67,8 @@ export async function pageHtml({
             <p><a href="${homePath}">← Shorten URL</a></p>
             <h1>Short links</h1>
             <p class="${muted}">Changes can take about a minute to reach every location.</p>
-            ${notice ? html`<p class="${noticeBox}" role="status">${notice}</p>` : ''}
-            ${error ? html`<p class="${errorBox}" role="alert">${error}</p>` : ''}
+            ${noticeBanner}
+            ${errorBanner}
             ${formSection}
             <h2>Existing links</h2>
             <table>
@@ -81,7 +90,7 @@ export async function pageHtml({
                 }
               </tbody>
             </table>
-            ${nextCursor ? html`<p><a href="${page}?cursor=${encodeURIComponent(nextCursor)}">Next page →</a></p>` : ''}
+            ${nextPageLink}
           </main>
           ${fallbackScript}
         </body>

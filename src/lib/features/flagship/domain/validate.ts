@@ -92,7 +92,7 @@ export function validateFlagDefinition(
       variants: (variants as unknown[]).map(normalizedVariant),
       rules: ((definition.rules || []) as unknown[])
         .map(normalizedRule)
-        .sort((a, b) => a.priority - b.priority),
+        .toSorted((a, b) => a.priority - b.priority),
     },
   }
 }

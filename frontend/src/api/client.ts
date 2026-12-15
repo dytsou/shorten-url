@@ -74,7 +74,8 @@ export async function requestJson(
     body,
   }: { fetchImpl?: FetchLike; method?: string; body?: unknown } = {},
 ): Promise<unknown> {
-  if (typeof fetchImpl !== 'function') throw new Error('Fetch is not available')
+  if (typeof fetchImpl !== 'function')
+    throw new TypeError('Fetch is not available')
 
   const response = await fetchImpl(url, jsonRequestInit(method, body))
   const responseBody = await readResponseBody(response)
