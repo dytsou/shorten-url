@@ -1,3 +1,4 @@
+import { trimSlashes } from './paths.ts'
 import type {
   ConfigOverrides,
   FrontendSettings,
@@ -76,7 +77,7 @@ function mergeConfig<T>(base: T, override: unknown): T {
 }
 
 function normalizeRoutePath(value: string): string {
-  const trimmed = value.trim().replace(/^\/+|\/+$/g, '')
+  const trimmed = trimSlashes(value.trim())
   return trimmed ? `/${trimmed}` : '/'
 }
 
