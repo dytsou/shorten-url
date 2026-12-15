@@ -36,11 +36,11 @@ pnpm build
 pnpm dev
 ```
 
-`pnpm dev`, `pnpm preview`, and `pnpm deploy` build `frontend/dist` before running `cf`. The production Worker serves the UI at `GET /shorten`, the bundled documentation landing page at `GET /`, the usage guide at `GET /about`, and the API reference at `GET /api/`. Shortening requests stay at `POST /`, and protected settings APIs stay under `/settings/api/*`.
+`pnpm dev`, `pnpm preview`, and `pnpm run deploy` build `frontend/dist` before running `cf`. The production Worker serves the UI at `GET /shorten`, the bundled documentation landing page at `GET /`, the usage guide at `GET /about`, and the API reference at `GET /api/`. Shortening requests stay at `POST /`, and protected settings APIs stay under `/settings/api/*`.
 
 Production should use a custom hostname and set `workers_dev = false`. Keep `PATTERN_SECRET`, `FLAGSHIP_API_TOKEN`, and provider credentials in `.env` (gitignored) and on the Worker, and keep `CLOUDFLARE_API_TOKEN` in GitHub secrets for CI. Never put them in Vite metadata or tracked configuration. `FRONTEND_URL` and `FRONTEND_PAGES_BASE` are only needed for separately hosted legacy error/interstitial pages.
 
-Deploys are split. `pnpm deploy` runs on your machine. It reads `.env` (`PATTERN_SECRET`, `SPECIAL_REDIRECT_RULES`, `FLAGSHIP_APP_ID`, `CLOUDFLARE_ACCOUNT_ID`, and `FLAGSHIP_API_TOKEN` when set), sends them to the Worker as secrets, and deploys the full configuration. The GitHub Actions workflow runs `pnpm deploy:ci`, which only uploads code. It needs only the `CLOUDFLARE_API_TOKEN` secret, and the Worker keeps its values.
+Deploys are split. `pnpm run deploy` runs on your machine. It reads `.env` (`PATTERN_SECRET`, `SPECIAL_REDIRECT_RULES`, `FLAGSHIP_APP_ID`, `CLOUDFLARE_ACCOUNT_ID`, and `FLAGSHIP_API_TOKEN` when set), sends them to the Worker as secrets, and deploys the full configuration. The GitHub Actions workflow runs `pnpm run deploy:ci`, which only uploads code. It needs only the `CLOUDFLARE_API_TOKEN` secret, and the Worker keeps its values.
 
 ### Prerequisites
 
@@ -55,7 +55,7 @@ Deploys are split. `pnpm deploy` runs on your machine. It reads `.env` (`PATTERN
 2. Connect your Cloudflare and GitHub or GitLab accounts, then choose the destination repository and Worker name.
 3. Confirm the `LINKS` KV binding. Cloudflare provisions the namespace and deploys the Worker from the `main` branch.
 
-The button deploys the Worker; it does not publish `docs/`. Connect the created repository to Cloudflare Pages, leave the build command blank, and set the output directory to `docs`. The React product UI is built into `frontend/dist` and served by the Worker through `ASSETS`; use the Worker deployment workflow or `pnpm deploy` to build and deploy those assets.
+The button deploys the Worker; it does not publish `docs/`. Connect the created repository to Cloudflare Pages, leave the build command blank, and set the output directory to `docs`. The React product UI is built into `frontend/dist` and served by the Worker through `ASSETS`; use the Worker deployment workflow or `pnpm run deploy` to build and deploy those assets.
 
 ### 2. Alternative: Manual Worker Deployment
 
@@ -77,10 +77,10 @@ cp .env.example .env
 # Edit SPECIAL_REDIRECT_RULES in .env; keep one [path, URL] rule per line.
 pnpm build
 pnpm exec cf auth login
-pnpm deploy
+pnpm run deploy
 ```
 
-`pnpm deploy` reads `.env` and sends the values to the Worker, which keeps them as secrets. The GitHub Actions workflow runs `pnpm deploy:ci`, which only uploads code and keeps the Worker's values.
+`pnpm run deploy` reads `.env` and sends the values to the Worker, which keeps them as secrets. The GitHub Actions workflow runs `pnpm run deploy:ci`, which only uploads code and keeps the Worker's values.
 
 Create the `LINKS` and `TOKENS` namespaces with `pnpm exec cf kv namespaces create LINKS` and `pnpm exec cf kv namespaces create TOKENS`, then set their IDs in `cloudflare.config.ts` before deploying.
 
@@ -353,13 +353,13 @@ If you encounter any issues or have questions:
 
 ## Deployment Checklist
 
-- [ ] Set `PATTERN_SECRET`, `SPECIAL_REDIRECT_RULES`, `FLAGSHIP_APP_ID`, and `CLOUDFLARE_ACCOUNT_ID` in `.env`, then run `pnpm deploy`
+- [ ] Set `PATTERN_SECRET`, `SPECIAL_REDIRECT_RULES`, `FLAGSHIP_APP_ID`, and `CLOUDFLARE_ACCOUNT_ID` in `.env`, then run `pnpm run deploy`
 - [ ] Build the React frontend into `frontend/dist`
 - [ ] Deployed `docs/` to Cloudflare Pages
 - [ ] Created Cloudflare KV namespace
 - [ ] Configured `cloudflare.config.ts` with correct KV namespace IDs
 - [ ] Set `PATTERN_SECRET` and create the first owner token
-- [ ] Deployed the Worker using `pnpm deploy`
+- [ ] Deployed the Worker using `pnpm run deploy`
 - [ ] Tested URL shortening at `POST /`
 - [ ] Verified copy-to-clipboard feature works
 - [ ] Tested custom error pages (404, security warnings)
