@@ -5,7 +5,8 @@
   "type": "module",
   "main": "src/worker.js",
   "scripts": {
-    "build": "pnpm --dir frontend build",
+    "build": "vite build --config frontend/vite.config.js",
+    "frontend:dev": "vite --config frontend/vite.config.js",
     "dev": "pnpm build && cf dev",
     "deploy": "pnpm build && node scripts/deploy-worker.js",
     "deploy:ci": "pnpm build && cf deploy",
@@ -46,7 +47,9 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
     "@cloudflare/vite-plugin": "2.0.3",
+    "@vitejs/plugin-react": "6.3.1",
     "cf": "1.1.0",
+    "marked": "18.0.14",
     "vite": "8.4.2",
     "vitest": "^5.1.2"
   },
@@ -62,6 +65,8 @@
   ],
   "dependencies": {
     "@dytsou/pattern": "2.0.4",
-    "hono": "4.13.23"
+    "hono": "4.13.23",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
   }
 }

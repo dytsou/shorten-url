@@ -38,6 +38,7 @@ export default defineConfig(({ mode }) => {
     "SHORTEN_API_PATH"
   );
   return {
+    root: fileURLToPath(new URL(".", import.meta.url)),
     base: "/",
     publicDir: "static",
     plugins: [react(), siteDocsAssets()],
