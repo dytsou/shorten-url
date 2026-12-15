@@ -183,17 +183,66 @@ const readonlyWeight = css`
   }
 `;
 
-const offCol = css`
-  flex: 0 0 3.5rem;
-  width: 3.5rem;
+const switchHead = css`
+  flex: 0 0 44px;
+  width: 44px;
+  text-align: center;
 `;
 
-const offToggle = css`
-  display: flex;
-  align-items: center;
-  gap: 4px;
+const switchToggle = css`
+  position: relative;
+  display: inline-block;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 24px;
   margin: 0;
   font-weight: 400;
+  & input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  & span {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: #8a8a84;
+    pointer-events: none;
+    transition: background 0.15s;
+  }
+  & span::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform 0.15s;
+  }
+  & input:checked + span {
+    background: #1d6b32;
+  }
+  & input:checked + span::after {
+    transform: translateX(20px);
+  }
+  & input:focus-visible + span {
+    outline: 2px solid #1d6b32;
+    outline-offset: 2px;
+  }
+  @media (prefers-color-scheme: dark) {
+    & span {
+      background: #6b6b65;
+    }
+    & input:checked + span {
+      background: #7bd38f;
+    }
+  }
 `;
 
 const muted = css`
@@ -275,6 +324,14 @@ const linkForm = css`
   &:has(#mode option[value="rules"]:checked) [data-modes]:not([data-modes~="rules"]) {
     display: none;
   }
+  &:has(#mode option[value="ab"]:checked)
+    [data-variant]:has(input[type="checkbox"]:not(:checked))
+    input:not([type="checkbox"]),
+  &:has(#mode option[value="rules"]:checked)
+    [data-rule]:has(input[type="checkbox"]:not(:checked))
+    input:not([type="checkbox"]) {
+    opacity: 0.5;
+  }
 `;
 
 const lineBreak = html`<br />`;
@@ -283,13 +340,23 @@ const fallbackScript = html`<script>
   (() => {
     const form = document.getElementById("link-form");
     const remaining = document.getElementById("fallback-weight");
-    form.addEventListener("input", () => {
-      const total = [...form.querySelectorAll("[data-variant]")].reduce((sum, row) => {
-        if (row.querySelector('input[name="variant_off"]').checked) return sum;
-        return sum + (Number(row.querySelector('input[name="weight"]').value) || 0);
-      }, 0);
+    const sync = () => {
+      const mode = form.querySelector("#mode").value;
+      let total = 0;
+      for (const row of form.querySelectorAll("[data-variant], [data-rule]")) {
+        const on = row.querySelector('input[type="checkbox"]').checked;
+        const isVariant = row.hasAttribute("data-variant");
+        const locked = !on && (isVariant ? mode === "ab" : mode === "rules");
+        for (const field of row.querySelectorAll('input:not([type="checkbox"])')) {
+          field.readOnly = locked;
+        }
+        if (isVariant && on) total += Number(row.querySelector('input[name="weight"]').value) || 0;
+      }
       remaining.textContent = String(100 - total);
-    });
+    };
+    form.addEventListener("input", sync);
+    form.addEventListener("change", sync);
+    sync();
   })();
 </script>`;
 
@@ -336,8 +403,8 @@ function readDraft(form) {
   const weights = form.getAll("weight").map((value) => String(value).trim());
   const cidrs = form.getAll("cidr").map((value) => String(value).trim());
   const ruleUrls = form.getAll("rule_url").map((value) => String(value).trim());
-  const variantOff = new Set(form.getAll("variant_off").map(String));
-  const ruleOff = new Set(form.getAll("rule_off").map(String));
+  const variantOn = new Set(form.getAll("variant_on").map(String));
+  const ruleOn = new Set(form.getAll("rule_on").map(String));
   const variantCount = Math.max(urls.length, weights.length, 1);
   const ruleCount = Math.max(cidrs.length, ruleUrls.length, 1);
   return {
@@ -346,12 +413,12 @@ function readDraft(form) {
     variants: Array.from({ length: variantCount }, (_, index) => ({
       url: urls[index] ?? "",
       weight: weights[index] ?? "",
-      enabled: !variantOff.has(String(index)),
+      enabled: variantOn.has(String(index)),
     })),
     rules: Array.from({ length: ruleCount }, (_, index) => ({
       cidr: cidrs[index] ?? "",
       url: ruleUrls[index] ?? "",
-      enabled: !ruleOff.has(String(index)),
+      enabled: ruleOn.has(String(index)),
     })),
     fallback: String(
       form.get(String(form.get("mode")) === "rules" ? "ip_fallback" : "fallback") ?? ""
@@ -398,6 +465,8 @@ function describeLink(value) {
 }
 
 async function pageHtml({ page, homePath, draft, editing, rows, nextCursor, notice, error }) {
+  const variantLocked = (variant) => (!variant.enabled && draft.mode === "ab" ? "readonly" : "");
+  const ruleLocked = (rule) => (!rule.enabled && draft.mode === "rules" ? "readonly" : "");
   const variantRows = draft.variants.map(
     (variant, index) =>
       html`<div class="${columns}" data-variant data-modes="${index === 0 ? "single ab" : "ab"}">
@@ -407,6 +476,7 @@ async function pageHtml({ page, homePath, draft, editing, rows, nextCursor, noti
           type="url"
           placeholder="https://example.com/a"
           value="${variant.url}"
+          ${variantLocked(variant)}
         />
         <input
           class="${weightCol}"
@@ -417,26 +487,29 @@ async function pageHtml({ page, homePath, draft, editing, rows, nextCursor, noti
           max="${MAX_WEIGHT}"
           placeholder="%"
           value="${variant.weight}"
+          ${variantLocked(variant)}
         />
-        <label class="${offCol} ${offToggle}" data-modes="ab">
+        <span class="${switchToggle}" data-modes="ab">
           <input
             type="checkbox"
-            name="variant_off"
+            name="variant_on"
             value="${index}"
-            ${variant.enabled ? "" : "checked"}
+            aria-label="Destination ${index + 1} on"
+            ${variant.enabled ? "checked" : ""}
           />
-          Off
-        </label>
+          <span></span>
+        </span>
       </div>`
   );
   const ruleRows = draft.rules.map(
     (rule, index) =>
-      html`<div class="${columns}">
+      html`<div class="${columns}" data-rule>
         <input
           class="${grow}"
           name="cidr"
           placeholder="203.0.113.0/24 or 2001:db8::/32"
           value="${rule.cidr}"
+          ${ruleLocked(rule)}
         />
         <input
           class="${grow}"
@@ -444,16 +517,18 @@ async function pageHtml({ page, homePath, draft, editing, rows, nextCursor, noti
           type="url"
           placeholder="https://example.com/vip"
           value="${rule.url}"
+          ${ruleLocked(rule)}
         />
-        <label class="${offCol} ${offToggle}">
+        <span class="${switchToggle}">
           <input
             type="checkbox"
-            name="rule_off"
+            name="rule_on"
             value="${index}"
-            ${rule.enabled ? "" : "checked"}
+            aria-label="IP rule ${index + 1} on"
+            ${rule.enabled ? "checked" : ""}
           />
-          Off
-        </label>
+          <span></span>
+        </span>
       </div>`
   );
   const remaining =
@@ -549,7 +624,7 @@ async function pageHtml({ page, homePath, draft, editing, rows, nextCursor, noti
                   <div class="${columnHead}">
                     <span class="${grow}">Destination URL</span>
                     <span class="${weightCol}" data-modes="ab">Weight (%)</span>
-                    <span class="${offCol}" data-modes="ab">Off</span>
+                    <span class="${switchHead}" data-modes="ab">On</span>
                   </div>
                   ${variantRows}
                   <div class="${buttons}" data-modes="ab">
@@ -592,7 +667,7 @@ async function pageHtml({ page, homePath, draft, editing, rows, nextCursor, noti
                   <div class="${columnHead}">
                     <span class="${grow}">IP address or range</span>
                     <span class="${grow}">Destination URL</span>
-                    <span class="${offCol}">Off</span>
+                    <span class="${switchHead}">On</span>
                   </div>
                   ${ruleRows}
                   <div class="${buttons}">

@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+import { handleLinksPage } from "../src/lib/links-page.js";
+import { createRuntimeConfig } from "../src/lib/runtime-config.js";
+import { encodeRulesValue, encodeSplitValue } from "../src/lib/split-links.js";
+import { createAuthEnv, mintToken } from "./mocks/pattern-tokens.js";
+import { createLinksKv } from "./mocks/links-kv.js";
+
+const ORIGIN = "https://short.example";
+const worker = createRuntimeConfig({}).worker;
+
+async function editPage(key, value) {
+  const env = { ...createAuthEnv(), LINKS: createLinksKv({ [key]: value }) };
+  const token = await mintToken(env, "member");
+  const response = await handleLinksPage(
+    new Request(`${ORIGIN}/shorten/links?edit=${key}`, {
+      headers: { cookie: `shorten_url_pat=${token}` },
+    }),
+    env,
+    { homePath: "/shorten", worker }
+  );
+  return response.text();
+}
+
+describe("destination and IP rule switches", () => {
+  it("locks the fields of a turned-off destination and keeps the others editable", async () => {
+    const html = await editPage(
+      "campaign",
+      encodeSplitValue(
+        [
+          { url: "https://a.example/", weight: 50 },
+          { url: "https://b.example/", weight: 30, enabled: false },
+        ],
+        true,
+        "https://c.example/"
+      )
+    );
+    expect(html).toMatch(/value="https:\/\/b\.example\/"\s+readonly/);
+    expect(html).not.toMatch(/value="https:\/\/a\.example\/"\s+readonly/);
+    expect(html.match(/name="variant_on"/g)).toHaveLength(2);
+    expect(html).toContain('aria-label="Destination 2 on"');
+  });
+
+  it("locks a turned-off IP rule and renders each rule with a switch", async () => {
+    const html = await editPage(
+      "vip",
+      encodeRulesValue(
+        [
+          { cidr: "203.0.113.0/24", url: "https://vip.example/", enabled: false },
+          { cidr: "198.51.100.0/24", url: "https://team.example/" },
+        ],
+        "https://default.example/"
+      )
+    );
+    expect(html).toMatch(/value="203\.0\.113\.0\/24"\s+readonly/);
+    expect(html).not.toMatch(/value="198\.51\.100\.0\/24"\s+readonly/);
+    expect(html.match(/name="rule_on"/g)).toHaveLength(2);
+  });
+});

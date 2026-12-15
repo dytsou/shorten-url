@@ -91,6 +91,7 @@ describe("short-link management page", () => {
         mode: "ab",
         url: [A],
         weight: ["70"],
+        variant_on: "0",
         fallback: B,
       }),
       env
@@ -112,7 +113,7 @@ describe("short-link management page", () => {
         mode: "ab",
         url: [A, B],
         weight: ["50", "30"],
-        variant_off: "1",
+        variant_on: "0",
         fallback: "https://c.example/",
       }),
       env
@@ -143,6 +144,7 @@ describe("short-link management page", () => {
         mode: "rules",
         cidr: "203.0.113.0/24",
         rule_url: "https://vip.example/",
+        rule_on: "0",
         ip_fallback: A,
       }),
       env
@@ -188,6 +190,7 @@ describe("short-link management page", () => {
         mode: "ab",
         url: [A],
         weight: ["50"],
+        variant_on: "0",
         fallback: B,
       }),
       env
