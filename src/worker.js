@@ -1,6 +1,6 @@
+import config from "../config/config.js";
 import { withFetchObservability } from "./lib/observability.js";
 import { parseSpecialRedirectRules, redirectForSpecialRule } from "./lib/redirect-rules.js";
-import config from "../config/config.js";
 import { createWorkerHandler } from "./lib/worker-handler.js";
 
 const appFetchHandler = createWorkerHandler({ configOverrides: config });

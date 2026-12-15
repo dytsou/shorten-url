@@ -14,8 +14,11 @@
     "preview": "pnpm build && cf dev",
     "publish:npmjs": "pnpm publish --registry https://registry.npmjs.org",
     "publish:github": "pnpm publish --registry https://npm.pkg.github.com",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "lint": "biome lint .",
+    "check": "biome check --write .",
+    "check:ci": "biome ci .",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage"
@@ -41,9 +44,9 @@
     "node": ">=24.0.0"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.9",
     "@cloudflare/vite-plugin": "2.0.3",
     "cf": "1.1.0",
-    "prettier": "^3.10.3",
     "vite": "8.4.2",
     "vitest": "^5.1.2"
   },

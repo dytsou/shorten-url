@@ -6,10 +6,10 @@ import {
   isAdminPath,
 } from "../src/lib/auth.js";
 import {
-  TEST_PATTERN_SECRET,
   bearerHeaders,
   createAuthEnv,
   mintToken,
+  TEST_PATTERN_SECRET,
 } from "./mocks/pattern-tokens.js";
 
 function request(method, path, headers = {}) {

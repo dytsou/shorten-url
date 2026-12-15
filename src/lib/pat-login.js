@@ -1,4 +1,4 @@
-import { APP_GRANT, LOGIN_PATH, authorizeRequest, decideToken, sessionCookie } from "./auth.js";
+import { APP_GRANT, authorizeRequest, decideToken, LOGIN_PATH, sessionCookie } from "./auth.js";
 
 const PAGE_HEADERS = {
   "content-type": "text/html;charset=UTF-8",

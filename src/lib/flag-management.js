@@ -1,4 +1,4 @@
-import { SHORTENING_FLAG_KEY, fromProviderFlag, validateFlagDefinition } from "./feature-toggle.js";
+import { fromProviderFlag, SHORTENING_FLAG_KEY, validateFlagDefinition } from "./feature-toggle.js";
 import { FlagshipManagementError } from "./flagship.js";
 import { log, logError } from "./observability.js";
 

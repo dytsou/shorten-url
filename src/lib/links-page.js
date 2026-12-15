@@ -1,20 +1,20 @@
 import { css, Style } from "hono/css";
 import { html } from "hono/html";
 import { HtmlEscapedCallbackPhase, resolveCallback } from "hono/utils/html";
+import { authorizeRequest, LOGIN_PATH } from "./auth.js";
 import { randomString, sha512 } from "./crypto.js";
-import { LOGIN_PATH, authorizeRequest } from "./auth.js";
-import { isValidCustomSlug, isValidUrl } from "./validate.js";
 import {
-  MAX_WEIGHT,
   encodeLinkValue,
   encodeRulesValue,
   encodeSplitValue,
   fallbackWeight,
+  MAX_WEIGHT,
   parseLinkValue,
   singleLink,
   validateIpRules,
   validateSplit,
 } from "./split-links.js";
+import { isValidCustomSlug, isValidUrl } from "./validate.js";
 
 export function linksPagePath(homePath = "/") {
   const base = String(homePath || "/").replace(/\/+$/, "");

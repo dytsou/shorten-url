@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { encodeRulesValue, encodeSplitValue } from "../src/lib/split-links.js";
 import { createWorkerHandler } from "../src/lib/worker-handler.js";
 import { createWorkerEnvironment } from "./mocks/cloudflare-workers.js";
 import { createLinksKv } from "./mocks/links-kv.js";
-import { encodeRulesValue, encodeSplitValue } from "../src/lib/split-links.js";
 
 const A = "https://a.example/";
 const B = "https://b.example/";

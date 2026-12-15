@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { handleFlagshipPage } from "../src/lib/flagship-page.js";
 import { FlagshipManagementError } from "../src/lib/flagship.js";
+import { handleFlagshipPage } from "../src/lib/flagship-page.js";
 import { createAuthEnv, mintToken } from "./mocks/pattern-tokens.js";
 
 const ORIGIN = "https://short.example";

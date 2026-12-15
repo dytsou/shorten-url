@@ -1,20 +1,20 @@
+import { fetchFrontendAsset, isFrontendAssetPath } from "./assets.js";
 import {
   APP_GRANT,
-  LOGIN_PATH,
   authorizeRequest,
   handleAdminRequest,
   isAdminPath,
+  LOGIN_PATH,
 } from "./auth.js";
-import { handleLoginRequest } from "./pat-login.js";
-import { flagshipPagePath, handleFlagshipPage } from "./flagship-page.js";
-import { handleLinksPage, linksPagePath } from "./links-page.js";
-import { fetchFrontendAsset, isFrontendAssetPath } from "./assets.js";
+import { endpointsFromFrontend } from "./endpoints.js";
 import { createFlagRoutes } from "./flag-routes.js";
 import { createFlagshipAdapter } from "./flagship.js";
+import { flagshipPagePath, handleFlagshipPage } from "./flagship-page.js";
+import { handleLinksPage, linksPagePath } from "./links-page.js";
+import { handleLoginRequest } from "./pat-login.js";
 import { createRoutingSwitches } from "./routing-switches.js";
-import { endpointsFromFrontend } from "./endpoints.js";
-import { createShortener } from "./shortener.js";
 import { createRuntimeConfig } from "./runtime-config.js";
+import { createShortener } from "./shortener.js";
 
 const API_DOC_PATHS = new Set(["/api/", "/api/index.html", "/api/openapi.yaml"]);
 const ABOUT_DOC_PATHS = new Set(["/about", "/about.html"]);
