@@ -52,8 +52,8 @@ function createAssets() {
   });
 }
 
-function createEnvironment(assets) {
-  return createWorkerEnvironment({ assets, ...authEnv });
+function createEnvironment(assets, overrides = {}) {
+  return createWorkerEnvironment({ assets, ...authEnv, ...overrides });
 }
 
 function createHandler(options = {}) {
@@ -196,7 +196,7 @@ describe("Worker-hosted frontend assets", () => {
 
   it("requires a PAT for POST /shorten on any host", async () => {
     const assets = createAssets();
-    const environment = createEnvironment(assets);
+    const environment = createEnvironment(assets, { FRONTEND_HOME_PATH: "/shorten" });
     const worker = createHandler();
 
     const unauthenticated = await worker(
@@ -237,7 +237,7 @@ describe("Worker-hosted frontend assets", () => {
 
   it("keeps APIs, redirects, and unknown paths out of the React shell", async () => {
     const assets = createAssets();
-    const environment = createEnvironment(assets);
+    const environment = createEnvironment(assets, { FRONTEND_HOME_PATH: "/shorten" });
     environment.LINKS.get.mockImplementation(async (key) =>
       key === "launch" ? "https://destination.example/path" : null
     );
@@ -249,9 +249,15 @@ describe("Worker-hosted frontend assets", () => {
     );
     expect(deniedShorten.status).toBe(401);
 
-    const developmentOnlyPage = await worker(request("/shorten"), environment);
-    expect(developmentOnlyPage.status).toBe(404);
-    expect((await developmentOnlyPage.json()).message).toBe("API route not found");
+    const pageWithoutSession = await worker(request("/shorten"), environment);
+    expect(pageWithoutSession.status).toBe(302);
+    expect(pageWithoutSession.headers.get("location")).toBe(
+      "https://short.example/auth?next=%2Fshorten"
+    );
+
+    const unknownShortenPath = await worker(request("/shorten/missing"), environment);
+    expect(unknownShortenPath.status).toBe(404);
+    expect((await unknownShortenPath.json()).message).toBe("API route not found");
 
     const unknownApi = await worker(request("/api/unknown"), environment);
     expect(unknownApi.status).toBe(404);

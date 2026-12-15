@@ -59,7 +59,7 @@ async function handleEarlyRequest({
   if (request.method === "POST") {
     return shortener.handleShorten(request, requestURL, {
       apiPath: requestURL.pathname,
-      allowedApiPaths: ["/", "/shorten"],
+      allowedApiPaths: [homePath],
     });
   }
 
@@ -105,8 +105,8 @@ async function handlePageRequest({ request, requestURL, env, shortener, flagRout
   if (
     requestURL.pathname === "/api" ||
     requestURL.pathname.startsWith("/api/") ||
-    requestURL.pathname === "/shorten" ||
-    requestURL.pathname.startsWith("/shorten/")
+    (homePath !== "/" &&
+      (requestURL.pathname === homePath || requestURL.pathname.startsWith(`${homePath}/`)))
   ) {
     return shortener.jsonResponse({ status: 404, message: "API route not found" }, 404);
   }

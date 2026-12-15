@@ -31,7 +31,7 @@ paths:
       tags: [Short links]
       operationId: shortenUrl
       summary: Shorten a URL
-      description: Create a short URL, optionally with a custom slug.
+      description: Create a short URL, optionally with a custom slug. The path is the Worker home path, `/` by default or the `FRONTEND_HOME_PATH` value (production uses `/shorten`).
       security:
         - BearerAuth: []
       requestBody:

@@ -12,7 +12,6 @@ const config = {
     url: "https://shorten-url-13j.pages.dev/",
     pagesBase: "https://shorten-url-13j.pages.dev/",
     // Production serves the product UI here; the API stays at POST /.
-    homePath: "/shorten",
 
     // Domain displayed in the custom slug input prefix
     // If null, will use the current domain automatically

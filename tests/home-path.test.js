@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+import { createWorkerHandler } from "../src/lib/worker-handler.js";
+import { createWorkerEnvironment } from "./mocks/cloudflare-workers.js";
+import { createLinksKv } from "./mocks/links-kv.js";
+import { bearerHeaders, createAuthEnv, mintToken } from "./mocks/pattern-tokens.js";
+
+const A = "https://a.example/";
+
+async function setup(overrides = {}) {
+  const env = createWorkerEnvironment({
+    links: createLinksKv({ shorten: A }),
+    ...createAuthEnv(),
+    ...overrides,
+  });
+  const token = await mintToken(env, "member");
+  return { env, worker: createWorkerHandler({}), headers: bearerHeaders(token) };
+}
+
+function post(path, headers) {
+  return new Request(`https://short.example${path}`, {
+    method: "POST",
+    headers: { ...headers, "content-type": "application/json" },
+    body: JSON.stringify({ url: A }),
+  });
+}
+
+describe("home path decides the shortening API path", () => {
+  it("accepts POST / when the UI lives at the root", async () => {
+    const { env, worker, headers } = await setup();
+    expect((await worker(post("/", headers), env)).status).toBe(201);
+    expect((await worker(post("/shorten", headers), env)).status).toBe(404);
+  });
+
+  it("accepts only POST /shorten when FRONTEND_HOME_PATH is /shorten", async () => {
+    const { env, worker, headers } = await setup({ FRONTEND_HOME_PATH: "/shorten" });
+    expect((await worker(post("/shorten", headers), env)).status).toBe(201);
+    expect((await worker(post("/", headers), env)).status).toBe(404);
+  });
+
+  it("keeps /shorten as a short key only when it is not the configured home path", async () => {
+    const root = await setup();
+    const redirect = await root.worker(new Request("https://short.example/shorten"), root.env);
+    expect(redirect.headers.get("location")).toBe(A);
+
+    const production = await setup({ FRONTEND_HOME_PATH: "/shorten" });
+    const reserved = await production.worker(
+      new Request("https://short.example/shorten/missing"),
+      production.env
+    );
+    expect(reserved.status).toBe(404);
+  });
+});

@@ -40,7 +40,7 @@ pnpm dev
 
 Production should use a custom hostname and set `workers_dev = false`. Keep `PATTERN_SECRET`, `FLAGSHIP_API_TOKEN`, and provider credentials in `.env` (gitignored) and on the Worker, and keep `CLOUDFLARE_API_TOKEN` in GitHub secrets for CI. Never put them in Vite metadata or tracked configuration. `FRONTEND_URL` and `FRONTEND_PAGES_BASE` are only needed for separately hosted legacy error/interstitial pages.
 
-Deploys are split. `pnpm run deploy` runs on your machine. It reads `.env` (`PATTERN_SECRET`, `SPECIAL_REDIRECT_RULES`, `FLAGSHIP_APP_ID`, `CLOUDFLARE_ACCOUNT_ID`, and `FLAGSHIP_API_TOKEN` when set), sends them to the Worker as secrets, and deploys the full configuration. The GitHub Actions workflow runs `pnpm run deploy:ci`, which only uploads code. It needs only the `CLOUDFLARE_API_TOKEN` secret, and the Worker keeps its values.
+Deploys are split. `pnpm run deploy` runs on your machine. It reads `.env` (`PATTERN_SECRET`, `SPECIAL_REDIRECT_RULES`, `FLAGSHIP_APP_ID`, `CLOUDFLARE_ACCOUNT_ID`, `FLAGSHIP_API_TOKEN`, and `FRONTEND_HOME_PATH` when set), sends them to the Worker as secrets, and deploys the full configuration. The GitHub Actions workflow runs `pnpm run deploy:ci`, which only uploads code. It needs only the `CLOUDFLARE_API_TOKEN` secret, and the Worker keeps its values.
 
 ### Prerequisites
 
@@ -110,7 +110,7 @@ Sign in and open `/shorten/links` to create, edit, enable, disable, or delete li
 
 ## 🔑 Access Tokens
 
-Shortening (`POST /`, `POST /shorten`) and the Flagship settings API (`/settings/api/*`) require a personal access token issued by [`@dytsou/pattern`](https://www.npmjs.com/package/@dytsou/pattern). Send it as `Authorization: Bearer <token>`.
+Shortening (`POST` to the home path: `POST /` by default, `POST /shorten` when `FRONTEND_HOME_PATH=/shorten`) and the Flagship settings API (`/settings/api/*`) require a personal access token issued by [`@dytsou/pattern`](https://www.npmjs.com/package/@dytsou/pattern). Send it as `Authorization: Bearer <token>`.
 
 1. Set the Worker secret `PATTERN_SECRET` (at least 32 bytes, for example `openssl rand -base64 32`) and bind a KV namespace as `TOKENS`.
 2. Create the first owner token once with the CLI, which calls `/admin/bootstrap` with the same secret. Put `PATTERN_SECRET` in `.prod.vars` first:
@@ -124,7 +124,7 @@ Grants for owner and member tokens are defined in `src/lib/auth.js`. Revoke a to
 
 ### Frontend Configuration
 
-`frontend.homePath` selects the product page route. It defaults to `/`; the production configuration sets it to `/shorten`.
+`frontend.homePath` selects the product page route. It defaults to `/`. Set `FRONTEND_HOME_PATH` in `.env` (for example `/shorten`) to change it; local deploys send it to the Worker as a secret.
 
 | Option                   | Description                                                | Default |
 | ------------------------ | ---------------------------------------------------------- | ------- |
@@ -219,7 +219,7 @@ The API reference is a static Swagger UI built from `docs/api/` and bundled into
 }
 ```
 
-The endpoint stays at the origin root even when the production page is mounted at `/shorten`. `custom_slug` is optional. The default Worker template requires a Bearer access token before creating a link.
+The endpoint is the home path: `POST /` by default, and `POST /shorten` when the page is mounted at `/shorten` through `FRONTEND_HOME_PATH`. `custom_slug` is optional. The default Worker template requires a Bearer access token before creating a link.
 
 **Response (201 Created):**
 

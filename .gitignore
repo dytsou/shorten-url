@@ -137,3 +137,4 @@ worker.dev.js
 
 # Local Worker secrets
 .dev.vars
+.wrangler/

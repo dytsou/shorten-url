@@ -66,8 +66,7 @@ export function createFrontendConfig({
   );
   const pathname = windowRef?.location?.pathname || "/";
   const currentPath = normalizePath(pathname, "/");
-  const isDevRoute = currentPath === "/shorten";
-  const defaultHomePath = isDevRoute ? "/shorten" : "/";
+  const defaultHomePath = configuredOrigin ? "/" : currentPath;
   const homePath = normalizePath(
     firstNonEmpty(
       readEnv(env, "VITE_WORKER_HOME_PATH"),
@@ -80,7 +79,7 @@ export function createFrontendConfig({
       readEnv(env, "VITE_WORKER_SHORTEN_PATH"),
       readMeta(documentRef, "shorten-url-shorten-path")
     ),
-    DEFAULT_SHORTEN_PATH
+    homePath
   );
   const workerOrigin = normalizeOrigin(configuredOrigin, currentOrigin);
 

@@ -32,20 +32,18 @@ describe("frontend API configuration", () => {
     expect(normalizePath("////")).toBe("/");
   });
 
-  it("keeps the shortening API rooted when the production page is mounted at /shorten", () => {
+  it("posts shortening to the production home path when the page is mounted at /shorten", () => {
     const config = createFrontendConfig({
       windowRef: {
         location: { origin: "https://short.example", pathname: "/shorten" },
       },
-      documentRef: documentWithMeta({
-        "shorten-url-shorten-path": "/",
-      }),
+      documentRef: documentWithMeta({}),
     });
 
     expect(config.workerOrigin).toBe("https://short.example");
     expect(config.homePath).toBe("/shorten");
-    expect(config.shortenApiPath).toBe("/");
-    expect(workerUrl(config.shortenApiPath, config)).toBe("https://short.example/");
+    expect(config.shortenApiPath).toBe("/shorten");
+    expect(workerUrl(config.shortenApiPath, config)).toBe("https://short.example/shorten");
   });
 
   it("uses the configured Worker origin without confusing a GitHub Pages path for a route", () => {
