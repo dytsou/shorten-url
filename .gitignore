@@ -132,9 +132,8 @@ out/
 worker.dev.js
 *.dev.js
 
-# cf build output and the generated Worker config
+# cf build output
 .cloudflare/
-cloudflare.config.ts
 
 # Local Worker secrets
 .dev.vars

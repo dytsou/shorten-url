@@ -1,13 +1,7 @@
 import { bindings, defineConfig } from "cf/config";
 import * as entrypoint from "./src/worker.js" with { type: "cf-worker" };
 
-const flagshipAppId = process.env.FLAGSHIP_APP_ID;
-const flagship = flagshipAppId
-  ? {
-      FLAGS: bindings.flagship({ id: flagshipAppId }),
-      ...(process.env.FLAGSHIP_API_TOKEN ? { FLAGSHIP_API_TOKEN: bindings.secret() } : {}),
-    }
-  : {};
+const flagshipAppId = "4df64ba2-f9b9-4ff5-804c-e5e805ddea51";
 
 export default defineConfig({
   worker: {
@@ -28,13 +22,14 @@ export default defineConfig({
     },
     env: {
       ASSETS: bindings.assets(),
-      LINKS: bindings.kv({ id: "your-kv-namespace-id" }),
-      TOKENS: bindings.kv({ id: "your-tokens-kv-namespace-id" }),
+      LINKS: bindings.kv({ id: "863652ccd8aa41ba9a0f939ec5c341f7" }),
+      TOKENS: bindings.kv({ id: "ff26699ab9a1482a845b75640aea6228" }),
+      FLAGS: bindings.flagship({ id: flagshipAppId }),
       PATTERN_SECRET: bindings.secret(),
       FLAGSHIP_APP_ID: bindings.secret(),
       CLOUDFLARE_ACCOUNT_ID: bindings.secret(),
       SPECIAL_REDIRECT_RULES: bindings.secret(),
-      ...flagship,
+      ...(process.env.FLAGSHIP_API_TOKEN ? { FLAGSHIP_API_TOKEN: bindings.secret() } : {}),
     },
   },
 });

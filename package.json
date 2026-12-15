@@ -8,6 +8,7 @@
     "build": "pnpm --dir frontend build",
     "dev": "pnpm build && cf dev",
     "deploy": "pnpm build && node scripts/deploy-worker.js",
+    "deploy:ci": "pnpm build && cf deploy",
     "logs": "cf observability tail --worker shorten-url",
     "flagship:create": "node scripts/create-flagship-app.js",
     "preview": "pnpm build && cf dev",
