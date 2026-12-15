@@ -27,42 +27,7 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - working-directory: frontend
         run: pnpm install --frozen-lockfile --ignore-scripts
-      - run: pnpm build
-      - name: Prepare Cloudflare config
-        env:
-          LINKS_KV_NAMESPACE_ID: ${{ vars.LINKS_KV_NAMESPACE_ID }}
-          TOKENS_KV_NAMESPACE_ID: ${{ vars.TOKENS_KV_NAMESPACE_ID }}
-        run: |
-          test -n "$LINKS_KV_NAMESPACE_ID"
-          test -n "$TOKENS_KV_NAMESPACE_ID"
-          case "$LINKS_KV_NAMESPACE_ID" in
-            *[!a-f0-9-]*) echo "LINKS_KV_NAMESPACE_ID must contain only lowercase hex characters and hyphens" >&2; exit 1 ;;
-          esac
-          case "$TOKENS_KV_NAMESPACE_ID" in
-            *[!a-f0-9-]*) echo "TOKENS_KV_NAMESPACE_ID must contain only lowercase hex characters and hyphens" >&2; exit 1 ;;
-          esac
-          cp cloudflare.config.example.ts cloudflare.config.ts
-          sed -i "s/your-kv-namespace-id/$LINKS_KV_NAMESPACE_ID/" cloudflare.config.ts
-          sed -i "s/your-tokens-kv-namespace-id/$TOKENS_KV_NAMESPACE_ID/" cloudflare.config.ts
-      - name: Verify production prerequisites
+      - name: Deploy Worker code
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          SPECIAL_REDIRECT_RULES: ${{ vars.SPECIAL_REDIRECT_RULES }}
-        run: |
-          test -n "$CLOUDFLARE_API_TOKEN"
-          test -n "$SPECIAL_REDIRECT_RULES"
-          test -f cloudflare.config.ts
-          test -f vite.config.ts
-          test -f frontend/dist/index.html
-          grep -q 'entrypoint' cloudflare.config.ts
-          grep -q 'ASSETS: bindings.assets()' cloudflare.config.ts
-          grep -q 'workersDev: false' cloudflare.config.ts
-          grep -q 'TOKENS: bindings.kv' cloudflare.config.ts
-          grep -q 'publicDir: "frontend/dist"' vite.config.ts
-      - name: Record public asset manifest
-        run: find frontend/dist -type f -print | sort | tee worker-assets-manifest.txt
-      - name: Deploy Worker and assets
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          SPECIAL_REDIRECT_RULES: ${{ vars.SPECIAL_REDIRECT_RULES }}
-        run: node scripts/deploy-worker.js
+        run: pnpm deploy:ci

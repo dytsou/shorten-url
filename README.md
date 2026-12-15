@@ -32,20 +32,15 @@ For a clean local setup, install both declared packages and use the root command
 ```bash
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm --dir frontend install --frozen-lockfile --ignore-scripts
-cp cloudflare.config.example.ts cloudflare.config.ts
-# Set real LINKS and TOKENS namespace IDs in cloudflare.config.ts, and set PATTERN_SECRET as a Worker secret.
 pnpm build
 pnpm dev
 ```
 
 `pnpm dev`, `pnpm preview`, and `pnpm deploy` build `frontend/dist` before running `cf`. The production Worker serves the UI at `GET /shorten`, the bundled documentation landing page at `GET /`, the usage guide at `GET /about`, and the API reference at `GET /api/`. Shortening requests stay at `POST /`, and protected settings APIs stay under `/settings/api/*`.
 
-Production should use a custom hostname and set `workers_dev = false`. Keep `CLOUDFLARE_API_TOKEN`, `PATTERN_SECRET`, `FLAGSHIP_API_TOKEN`, and provider credentials in Cloudflare/GitHub secrets, never Vite metadata or tracked configuration. `FRONTEND_URL` and `FRONTEND_PAGES_BASE` are only needed for separately hosted legacy error/interstitial pages.
+Production should use a custom hostname and set `workers_dev = false`. Keep `PATTERN_SECRET`, `FLAGSHIP_API_TOKEN`, and provider credentials in `.env` (gitignored) and on the Worker, and keep `CLOUDFLARE_API_TOKEN` in GitHub secrets for CI. Never put them in Vite metadata or tracked configuration. `FRONTEND_URL` and `FRONTEND_PAGES_BASE` are only needed for separately hosted legacy error/interstitial pages.
 
-The Worker deployment workflow reads the non-secret GitHub variables
-`LINKS_KV_NAMESPACE_ID` and `TOKENS_KV_NAMESPACE_ID`, plus the
-`CLOUDFLARE_API_TOKEN` secret, to create its ignored `cloudflare.config.ts` at build
-time.
+Deploys are split. `pnpm deploy` runs on your machine. It reads `.env` (`PATTERN_SECRET`, `SPECIAL_REDIRECT_RULES`, `FLAGSHIP_APP_ID`, `CLOUDFLARE_ACCOUNT_ID`, and `FLAGSHIP_API_TOKEN` when set), sends them to the Worker as secrets, and deploys the full configuration. The GitHub Actions workflow runs `pnpm deploy:ci`, which only uploads code. It needs only the `CLOUDFLARE_API_TOKEN` secret, and the Worker keeps its values.
 
 ### Prerequisites
 
@@ -73,13 +68,11 @@ corepack enable
 pnpm install
 ```
 
-The Worker serves the product UI from `ASSETS`. To deploy manually, install both packages, create the local `cloudflare.config.ts` from the tracked example, set the `LINKS` and `TOKENS` namespace IDs, then build and deploy:
+The Worker serves the product UI from `ASSETS`. To deploy manually, install both packages, set the values in `.env`, then build and deploy:
 
 ```bash
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm --dir frontend install --frozen-lockfile --ignore-scripts
-cp cloudflare.config.example.ts cloudflare.config.ts
-# Set the LINKS and TOKENS namespace IDs.
 cp .env.example .env
 # Edit SPECIAL_REDIRECT_RULES in .env; keep one [path, URL] rule per line.
 pnpm build
@@ -87,7 +80,7 @@ pnpm exec cf auth login
 pnpm deploy
 ```
 
-`pnpm deploy` reads the multiline `.env` value and sends it to the Worker. The automatic GitHub Actions deployment reads the same `SPECIAL_REDIRECT_RULES` value from the `production` environment variable, so set that variable there when using release or workflow-triggered deployments.
+`pnpm deploy` reads `.env` and sends the values to the Worker, which keeps them as secrets. The GitHub Actions workflow runs `pnpm deploy:ci`, which only uploads code and keeps the Worker's values.
 
 Create the `LINKS` and `TOKENS` namespaces with `pnpm exec cf kv namespaces create LINKS` and `pnpm exec cf kv namespaces create TOKENS`, then set their IDs in `cloudflare.config.ts` before deploying.
 
@@ -291,7 +284,7 @@ shorten-url/
 ├── config/
 │   ├── config.js            # Existing deployment template
 │   └── config.example.js    # Configuration example
-├── cloudflare.config.example.ts  # cf deployment template
+├── cloudflare.config.ts          # cf Worker config and bindings
 ├── .github/                # GitHub workflows and templates
 ├── .gitignore              # Ignores local-only files
 └── README.md               # This file
@@ -316,7 +309,7 @@ shorten-url/
 
 **Worker deployment fails:**
 
-- Confirm `src/worker.js`, `cloudflare.config.example.ts`, and `frontend/` are present
+- Confirm `src/worker.js`, `cloudflare.config.ts`, and `frontend/` are present
 - Build the frontend so `frontend/dist/index.html` exists
 - Ensure the `LINKS` KV namespace ID in `cloudflare.config.ts` is valid
 - Ensure KV namespace ID is correct
@@ -360,7 +353,7 @@ If you encounter any issues or have questions:
 
 ## Deployment Checklist
 
-- [ ] Set `LINKS_KV_NAMESPACE_ID` and `TOKENS_KV_NAMESPACE_ID` for Worker deployment
+- [ ] Set `PATTERN_SECRET`, `SPECIAL_REDIRECT_RULES`, `FLAGSHIP_APP_ID`, and `CLOUDFLARE_ACCOUNT_ID` in `.env`, then run `pnpm deploy`
 - [ ] Build the React frontend into `frontend/dist`
 - [ ] Deployed `docs/` to Cloudflare Pages
 - [ ] Created Cloudflare KV namespace
