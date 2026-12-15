@@ -4,6 +4,8 @@ import { parseCidr } from './ip.ts'
 import type { LinkRule, LinkVariant, RowInput, Validation } from './types.ts'
 import { activeVariants } from './weights.ts'
 
+type RowOutcome<T> = { value: T } | { error: string } | 'blank'
+
 export function validateFallback(
   value: unknown,
 ): Validation<{ fallback: string | null }> {
@@ -14,30 +16,54 @@ export function validateFallback(
   return { ok: true, fallback: url }
 }
 
+function collectRows<T>(
+  rows: RowInput[],
+  parseRow: (row: RowInput) => RowOutcome<T>,
+): { values: T[]; errors: string[] } {
+  const values: T[] = []
+  const errors: string[] = []
+  for (const row of rows) {
+    const outcome = parseRow(row)
+    if (outcome === 'blank') continue
+    if ('error' in outcome) errors.push(outcome.error)
+    else values.push(outcome.value)
+  }
+  return { values, errors }
+}
+
+function parseVariantRow(row: RowInput): RowOutcome<LinkVariant> {
+  const url = String(row.url ?? '').trim()
+  const weightText = String(row.weight ?? '').trim()
+  if (!url && !weightText) return 'blank'
+  if (!url) return { error: 'Each destination needs a URL.' }
+  if (!isValidUrl(url)) return { error: `Invalid destination URL: ${url}` }
+  const weight = Number(weightText)
+  if (!Number.isInteger(weight) || weight < 1 || weight > MAX_WEIGHT) {
+    return {
+      error: `Weights must be whole numbers from 1 to ${MAX_WEIGHT}.`,
+    }
+  }
+  return { value: { url, weight, enabled: row.enabled !== false } }
+}
+
+function parseIpRuleRow(row: RowInput): RowOutcome<LinkRule> {
+  const cidr = String(row.cidr ?? '').trim()
+  const url = String(row.url ?? '').trim()
+  if (!cidr && !url) return 'blank'
+  if (!cidr || !url) {
+    return {
+      error: 'Each IP rule needs an address or range and a destination URL.',
+    }
+  }
+  if (!parseCidr(cidr)) return { error: `Invalid IP address or range: ${cidr}` }
+  if (!isValidUrl(url)) return { error: `Invalid destination URL: ${url}` }
+  return { value: { cidr, url, enabled: row.enabled !== false } }
+}
+
 export function validateVariants(
   rows: RowInput[],
 ): Validation<{ variants: LinkVariant[] }> {
-  const errors: string[] = []
-  const variants: LinkVariant[] = []
-  for (const row of rows) {
-    const url = String(row.url ?? '').trim()
-    const weightText = String(row.weight ?? '').trim()
-    if (!url && !weightText) continue
-    if (!url) {
-      errors.push('Each destination needs a URL.')
-      continue
-    }
-    if (!isValidUrl(url)) {
-      errors.push(`Invalid destination URL: ${url}`)
-      continue
-    }
-    const weight = Number(weightText)
-    if (!Number.isInteger(weight) || weight < 1 || weight > MAX_WEIGHT) {
-      errors.push(`Weights must be whole numbers from 1 to ${MAX_WEIGHT}.`)
-      continue
-    }
-    variants.push({ url, weight, enabled: row.enabled !== false })
-  }
+  const { values: variants, errors } = collectRows(rows, parseVariantRow)
   if (variants.length === 0) errors.push('Add at least one destination URL.')
   const total = activeVariants(variants).reduce(
     (sum, variant) => sum + variant.weight,
@@ -75,28 +101,7 @@ export function validateIpRules(
   rows: RowInput[],
   fallbackUrl: unknown,
 ): Validation<{ rules: LinkRule[]; fallback: string }> {
-  const errors: string[] = []
-  const rules: LinkRule[] = []
-  for (const row of rows) {
-    const cidr = String(row.cidr ?? '').trim()
-    const url = String(row.url ?? '').trim()
-    if (!cidr && !url) continue
-    if (!cidr || !url) {
-      errors.push(
-        'Each IP rule needs an address or range and a destination URL.',
-      )
-      continue
-    }
-    if (!parseCidr(cidr)) {
-      errors.push(`Invalid IP address or range: ${cidr}`)
-      continue
-    }
-    if (!isValidUrl(url)) {
-      errors.push(`Invalid destination URL: ${url}`)
-      continue
-    }
-    rules.push({ cidr, url, enabled: row.enabled !== false })
-  }
+  const { values: rules, errors } = collectRows(rows, parseIpRuleRow)
   const fallback = String(fallbackUrl ?? '').trim()
   if (!fallback)
     errors.push('Set a default destination for visitors who match no rule.')

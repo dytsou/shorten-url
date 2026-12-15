@@ -30,20 +30,23 @@ export function createPayloadValidator({
   reservedSlugSet: Set<string>
   errorResponse: Responses['errorResponse']
 }): PayloadValidator {
+  async function badRequest(
+    message: string,
+    request: Request,
+  ): Promise<{ error: Response }> {
+    return { error: await errorResponse(message, 400, request) }
+  }
+
   async function validateCustomSlug(
     customSlug: string | null,
     request: Request,
   ): Promise<SlugResult> {
     if (!customSlug) return { customSlug: null }
     if (!worker.custom_link) {
-      return {
-        error: await errorResponse('Custom URLs are disabled', 400, request),
-      }
+      return badRequest('Custom URLs are disabled', request)
     }
     if (!isValidCustomSlug(customSlug, worker, reservedSlugSet)) {
-      return {
-        error: await errorResponse('Invalid custom slug format', 400, request),
-      }
+      return badRequest('Invalid custom slug format', request)
     }
     return { customSlug }
   }
@@ -59,11 +62,7 @@ export function createPayloadValidator({
       Array.isArray(body.variants) ? body.variants : [],
       body.fallback,
     )
-    if (!checked.ok) {
-      return {
-        error: await errorResponse(checked.errors.join(' '), 400, request),
-      }
-    }
+    if (!checked.ok) return badRequest(checked.errors.join(' '), request)
     return {
       customSlug: slug.customSlug,
       routedValue: encodeSplitValue(
@@ -83,23 +82,13 @@ export function createPayloadValidator({
     if (slug.error) return slug
     const fallbackCheck = validateFallback(body.fallback)
     if (!fallbackCheck.ok) {
-      return {
-        error: await errorResponse(
-          fallbackCheck.errors.join(' '),
-          400,
-          request,
-        ),
-      }
+      return badRequest(fallbackCheck.errors.join(' '), request)
     }
     const checked = validateIpRules(
       Array.isArray(body.rules) ? body.rules : [],
       fallbackCheck.fallback ?? body.url,
     )
-    if (!checked.ok) {
-      return {
-        error: await errorResponse(checked.errors.join(' '), 400, request),
-      }
-    }
+    if (!checked.ok) return badRequest(checked.errors.join(' '), request)
     return {
       customSlug: slug.customSlug,
       routedValue: encodeRulesValue(checked.rules, checked.fallback, enabled),
@@ -112,21 +101,15 @@ export function createPayloadValidator({
     enabled: boolean,
   ): Promise<PayloadResult> {
     if (body.fallback) {
-      return {
-        error: await errorResponse(
-          'Single destinations have no fallback. A disabled link returns 404.',
-          400,
-          request,
-        ),
-      }
+      return badRequest(
+        'Single destinations have no fallback. A disabled link returns 404.',
+        request,
+      )
     }
 
     const longUrl = body.url
-    if (!longUrl)
-      return { error: await errorResponse('URL is required', 400, request) }
-    if (!isValidUrl(longUrl)) {
-      return { error: await errorResponse('Invalid URL format', 400, request) }
-    }
+    if (!longUrl) return badRequest('URL is required', request)
+    if (!isValidUrl(longUrl)) return badRequest('Invalid URL format', request)
 
     const slug = await validateCustomSlug(slugFrom(body.custom_slug), request)
     if (slug.error) return slug
@@ -149,13 +132,7 @@ export function createPayloadValidator({
     if (mode === 'ab') return validateSplitMode(body, request, enabled)
     if (mode === 'ip') return validateIpMode(body, request, enabled)
     if (mode !== 'single') {
-      return {
-        error: await errorResponse(
-          'Unknown mode. Use single, ab, or ip.',
-          400,
-          request,
-        ),
-      }
+      return badRequest('Unknown mode. Use single, ab, or ip.', request)
     }
     return validateSingleMode(body, request, enabled)
   }
