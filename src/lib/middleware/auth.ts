@@ -1,6 +1,7 @@
 import { createPattern, KvTokenStore } from '@dytsou/pattern'
 import { adminRoles, patternAdmin } from '@dytsou/pattern/hono'
-import { parseCookie, stringifySetCookie } from 'cookie'
+import { stringifySetCookie } from 'cookie'
+import { readCookie } from '../shared/cookies.ts'
 import { log, logError } from '../shared/observability.ts'
 import type { WorkerEnv } from '../shared/types.ts'
 
@@ -78,13 +79,6 @@ function headerToken(request: Request): string | undefined {
   return match?.[1]
 }
 
-function cookieToken(request: Request): string | undefined {
-  return (
-    parseCookie(request.headers.get('cookie') ?? '')[SESSION_COOKIE] ||
-    undefined
-  )
-}
-
 function denied(status: number, reason: string, message?: string): AuthResult {
   const fallback =
     status === 401
@@ -93,6 +87,15 @@ function denied(status: number, reason: string, message?: string): AuthResult {
         ? 'This access token cannot use this endpoint'
         : 'Authentication is not configured'
   return { ok: false, status, message: message ?? fallback, reason }
+}
+
+export async function rejectUnauthorized(
+  request: Request,
+  env: WorkerEnv,
+  grant: Grant,
+): Promise<Response | null> {
+  const auth = await authorizeRequest(request, env, grant)
+  return auth.ok ? null : new Response(auth.message, { status: auth.status })
 }
 
 export function sessionCookie(token: string): string {
@@ -147,7 +150,7 @@ export async function authorizeRequest(
     return decideToken(env, headerToken(request), resolved)
   }
 
-  const token = cookieToken(request)
+  const token = readCookie(request, SESSION_COOKIE)
   if (token && UNSAFE_METHODS.has(request.method)) {
     const origin = request.headers.get('origin')
     if (origin !== new URL(request.url).origin) {

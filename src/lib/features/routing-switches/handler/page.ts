@@ -1,8 +1,11 @@
+import { z } from 'zod'
 import {
   authorizeRequest,
   type Grant,
   LOGIN_PATH,
+  rejectUnauthorized,
 } from '../../../middleware/auth.ts'
+import { HTML_PAGE_HEADERS, seeOther } from '../../../shared/http.ts'
 import { flagshipPagePath, linksPagePath } from '../../../shared/paths.ts'
 import type { WorkerEnv } from '../../../shared/types.ts'
 import {
@@ -22,16 +25,6 @@ export const READ_GRANT: Grant = { method: 'GET', path: '/settings/api/flags' }
 export const SWITCH_GRANT: Grant = {
   method: 'POST',
   path: '/settings/api/routing-switch',
-}
-
-export const PAGE_HEADERS = {
-  'content-type': 'text/html;charset=UTF-8',
-  'cache-control': 'no-store',
-  'x-robots-tag': 'noindex',
-}
-
-export function redirect(location: string): Response {
-  return new Response(null, { status: 303, headers: { Location: location } })
 }
 
 export function messageFor(error: unknown): string {
@@ -80,7 +73,7 @@ export async function renderPage(
       error: options.error ?? '',
       loadError,
     }),
-    { status, headers: PAGE_HEADERS },
+    { status, headers: HTML_PAGE_HEADERS },
   )
 }
 
@@ -100,7 +93,7 @@ export async function handleFlagshipPage(
   ) {
     const auth = await authorizeRequest(request, env, READ_GRANT)
     if (!auth.ok)
-      return redirect(`${LOGIN_PATH}?next=${encodeURIComponent(page)}`)
+      return seeOther(`${LOGIN_PATH}?next=${encodeURIComponent(page)}`)
     return renderPage(ctx, {
       notice: url.searchParams.get('notice') ?? '',
       error: url.searchParams.get('error') ?? '',
@@ -112,15 +105,17 @@ export async function handleFlagshipPage(
   if (path !== `${page}/switch`)
     return new Response('Not found', { status: 404 })
 
-  const auth = await authorizeRequest(request, env, SWITCH_GRANT)
-  if (!auth.ok) return new Response(auth.message, { status: auth.status })
+  const denied = await rejectUnauthorized(request, env, SWITCH_GRANT)
+  if (denied) return denied
 
   const form = await request.formData()
   const kind = String(form.get('kind') ?? '')
   if (!isSwitchKind(kind)) {
     return renderPage(ctx, { error: 'Unknown routing switch.' }, 400)
   }
-  const forceFallback = String(form.get('forceFallback')) === 'true'
+  const forceFallback = z
+    .literal('true')
+    .safeParse(String(form.get('forceFallback'))).success
   try {
     await adapter.upsertProviderFlag(
       ROUTING_SWITCHES[kind].key,
@@ -133,5 +128,5 @@ export async function handleFlagshipPage(
   const notice = forceFallback
     ? `${label} switched off. Their links now send visitors to their fallback.`
     : `${label} switched on.`
-  return redirect(`${page}?notice=${encodeURIComponent(notice)}`)
+  return seeOther(`${page}?notice=${encodeURIComponent(notice)}`)
 }
