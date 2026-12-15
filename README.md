@@ -35,7 +35,7 @@ pnpm build
 pnpm dev
 ```
 
-`pnpm dev`, `pnpm preview`, and `pnpm run deploy` build `frontend/dist` before running `cf`. The production Worker serves the UI at `GET /shorten`, the bundled documentation landing page at `GET /`, the usage guide at `GET /about`, and the API reference at `GET /api/`. Shortening requests stay at `POST /`, and protected settings APIs stay under `/settings/api/*`.
+`pnpm dev`, `pnpm preview:be`, and `pnpm run deploy` build `frontend/dist` before running `cf`. The production Worker serves the UI at `GET /shorten`, the bundled documentation landing page at `GET /`, the usage guide at `GET /about`, and the API reference at `GET /api/`. Shortening requests stay at `POST /`, and protected settings APIs stay under `/settings/api/*`.
 
 Production should use a custom hostname and set `workers_dev = false`. Keep `PATTERN_SECRET`, `FLAGSHIP_API_TOKEN`, and provider credentials in `.env` (gitignored) and on the Worker, and keep `CLOUDFLARE_API_TOKEN` in GitHub secrets for CI. Never put them in Vite metadata or tracked configuration. `FRONTEND_URL` and `FRONTEND_PAGES_BASE` are only needed for separately hosted legacy error/interstitial pages.
 
