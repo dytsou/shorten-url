@@ -40,7 +40,7 @@ pnpm dev
 
 Production should use a custom hostname and set `workers_dev = false`. Keep `PATTERN_SECRET`, `FLAGSHIP_API_TOKEN`, and provider credentials in `.env` (gitignored) and on the Worker, and keep `CLOUDFLARE_API_TOKEN` in GitHub secrets for CI. Never put them in Vite metadata or tracked configuration. `FRONTEND_URL` and `FRONTEND_PAGES_BASE` are only needed for separately hosted legacy error/interstitial pages.
 
-Deploys are split. `pnpm run deploy` runs on your machine. It reads `.env` (`PATTERN_SECRET`, `SPECIAL_REDIRECT_RULES`, `FLAGSHIP_APP_ID`, `CLOUDFLARE_ACCOUNT_ID`, `FLAGSHIP_API_TOKEN`, and `FRONTEND_HOME_PATH` when set), sends them to the Worker as secrets, and deploys the full configuration. The Worker keeps its secrets between deploys.
+Deploys are split. `pnpm run deploy` runs on your machine. It reads `.env` (`PATTERN_SECRET`, `SPECIAL_REDIRECT_RULES`, `FLAGSHIP_APP_ID`, `CLOUDFLARE_ACCOUNT_ID`, `FLAGSHIP_API_TOKEN`, `FRONTEND_HOME_PATH`, and `SHORTEN_API_PATH` when set), sends them to the Worker as secrets, and deploys the full configuration. The Worker keeps its secrets between deploys.
 
 ### Prerequisites
 
@@ -219,7 +219,7 @@ The API reference is a static Swagger UI built from `docs/api/` and bundled into
 }
 ```
 
-The endpoint is the home path: `POST /` by default, and `POST /shorten` when the page is mounted at `/shorten` through `FRONTEND_HOME_PATH`. `custom_slug` is optional. The default Worker template requires a Bearer access token before creating a link.
+The endpoint is `SHORTEN_API_PATH` when it is set. Otherwise it is the home path: `POST /` by default, and `POST /shorten` when the page is mounted at `/shorten` through `FRONTEND_HOME_PATH`. `custom_slug` is optional. The default Worker template requires a Bearer access token before creating a link.
 
 **Response (201 Created):**
 

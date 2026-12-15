@@ -27,6 +27,7 @@ async function handleEarlyRequest({
   flagRoutes,
   authorize,
   homePath,
+  shortenPath,
   worker,
 }) {
   if (request.method === "OPTIONS") {
@@ -59,7 +60,7 @@ async function handleEarlyRequest({
   if (request.method === "POST") {
     return shortener.handleShorten(request, requestURL, {
       apiPath: requestURL.pathname,
-      allowedApiPaths: [homePath],
+      allowedApiPaths: [shortenPath],
     });
   }
 
@@ -79,7 +80,18 @@ async function handleEarlyRequest({
   return null;
 }
 
-async function handlePageRequest({ request, requestURL, env, shortener, flagRoutes, homePath }) {
+async function handlePageRequest({
+  request,
+  requestURL,
+  env,
+  shortener,
+  flagRoutes,
+  homePath,
+  shortenPath,
+}) {
+  const reservedPaths = [homePath, shortenPath].filter(
+    (path, index, all) => path !== "/" && all.indexOf(path) === index
+  );
   if (requestURL.pathname === homePath && (request.method === "GET" || request.method === "HEAD")) {
     const authorization = await authorizeRequest(request, env, APP_GRANT);
     if (!authorization.ok) {
@@ -105,8 +117,10 @@ async function handlePageRequest({ request, requestURL, env, shortener, flagRout
   if (
     requestURL.pathname === "/api" ||
     requestURL.pathname.startsWith("/api/") ||
-    (homePath !== "/" &&
-      (requestURL.pathname === homePath || requestURL.pathname.startsWith(`${homePath}/`)))
+    reservedPaths.some(
+      (reserved) =>
+        requestURL.pathname === reserved || requestURL.pathname.startsWith(`${reserved}/`)
+    )
   ) {
     return shortener.jsonResponse({ status: 404, message: "API route not found" }, 404);
   }
@@ -129,7 +143,13 @@ export function createWorkerHandler({
     const requestURL = new URL(request.url);
     const endpoints = endpointsFromFrontend(config.frontend);
     const homePath = config.frontend.homePath || "/";
-    const authorize = (authorizedRequest) => authorizeRequest(authorizedRequest, env);
+    const shortenPath = config.frontend.shortenPath || homePath;
+    const authorize = (authorizedRequest) =>
+      authorizeRequest(
+        authorizedRequest,
+        env,
+        new URL(authorizedRequest.url).pathname === shortenPath ? APP_GRANT : undefined
+      );
     const shortener = createShortener({
       worker: {
         ...config.worker,
@@ -148,6 +168,7 @@ export function createWorkerHandler({
     });
 
     const earlyResponse = await handleEarlyRequest({
+      shortenPath,
       request,
       requestURL,
       env,
@@ -159,6 +180,7 @@ export function createWorkerHandler({
     });
     if (earlyResponse) return earlyResponse;
     return handlePageRequest({
+      shortenPath,
       request,
       requestURL,
       env,

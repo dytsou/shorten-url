@@ -63,6 +63,13 @@ function mergeConfig(base, override) {
   return result;
 }
 
+function normalizeRoutePath(value) {
+  const trimmed = String(value || "")
+    .trim()
+    .replace(/^\/+|\/+$/g, "");
+  return trimmed ? `/${trimmed}` : "/";
+}
+
 function envValue(env, name, fallback) {
   return typeof env?.[name] === "string" && env[name] ? env[name] : fallback;
 }
@@ -82,6 +89,9 @@ export function createRuntimeConfig(env = {}, overrides = {}) {
   );
   config.frontend.workerOrigin = envValue(env, "WORKER_ORIGIN", config.frontend.workerOrigin);
   config.frontend.homePath = envValue(env, "FRONTEND_HOME_PATH", config.frontend.homePath);
+  config.frontend.shortenPath = normalizeRoutePath(
+    envValue(env, "SHORTEN_API_PATH", config.frontend.shortenPath || config.frontend.homePath)
+  );
   config.worker.cors = envValue(env, "WORKER_CORS", config.worker.cors);
   config.worker.no_ref = envValue(env, "WORKER_NO_REF", config.worker.no_ref);
   config.flagship.app_id = envValue(env, "FLAGSHIP_APP_ID", config.flagship.app_id);

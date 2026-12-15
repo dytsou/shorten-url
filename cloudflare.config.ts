@@ -30,6 +30,7 @@ export default defineConfig({
       CLOUDFLARE_ACCOUNT_ID: bindings.secret(),
       SPECIAL_REDIRECT_RULES: bindings.secret(),
       FRONTEND_HOME_PATH: bindings.secret(),
+      SHORTEN_API_PATH: bindings.secret(),
       FLAGSHIP_API_TOKEN: bindings.secret(),
     },
   },

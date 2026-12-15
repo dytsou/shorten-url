@@ -10,7 +10,7 @@ const REQUIRED_KEYS = [
   "FLAGSHIP_APP_ID",
   "CLOUDFLARE_ACCOUNT_ID",
 ];
-const OPTIONAL_KEYS = ["FLAGSHIP_API_TOKEN", "FRONTEND_HOME_PATH"];
+const OPTIONAL_KEYS = ["FLAGSHIP_API_TOKEN", "FRONTEND_HOME_PATH", "SHORTEN_API_PATH"];
 
 const envFile = resolve(".env");
 if (existsSync(envFile)) process.loadEnvFile(envFile);

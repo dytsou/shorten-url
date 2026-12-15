@@ -54,6 +54,10 @@ export function normalizePath(value, fallback = "/") {
   }
 }
 
+function buildShortenPath() {
+  return typeof __SHORTEN_API_PATH__ === "string" ? __SHORTEN_API_PATH__ : "";
+}
+
 export function createFrontendConfig({
   windowRef = typeof window === "undefined" ? undefined : window,
   documentRef = typeof document === "undefined" ? undefined : document,
@@ -77,6 +81,7 @@ export function createFrontendConfig({
   const shortenApiPath = normalizePath(
     firstNonEmpty(
       readEnv(env, "VITE_WORKER_SHORTEN_PATH"),
+      buildShortenPath(),
       readMeta(documentRef, "shorten-url-shorten-path")
     ),
     homePath

@@ -37,6 +37,12 @@ describe("home path decides the shortening API path", () => {
     expect((await worker(post("/", headers), env)).status).toBe(404);
   });
 
+  it("accepts shortening only at SHORTEN_API_PATH when it is set", async () => {
+    const { env, worker, headers } = await setup({ SHORTEN_API_PATH: "/create" });
+    expect((await worker(post("/create", headers), env)).status).toBe(201);
+    expect((await worker(post("/", headers), env)).status).toBe(404);
+  });
+
   it("keeps /shorten as a short key only when it is not the configured home path", async () => {
     const root = await setup();
     const redirect = await root.worker(new Request("https://short.example/shorten"), root.env);

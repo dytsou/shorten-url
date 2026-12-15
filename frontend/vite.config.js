@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
+import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { marked } from "marked";
 
@@ -30,8 +31,16 @@ function siteDocsAssets() {
   };
 }
 
-export default defineConfig({
-  base: "/",
-  publicDir: "static",
-  plugins: [react(), siteDocsAssets()],
+export default defineConfig(({ mode }) => {
+  const { SHORTEN_API_PATH = "" } = loadEnv(
+    mode,
+    fileURLToPath(new URL("..", import.meta.url)),
+    "SHORTEN_API_PATH"
+  );
+  return {
+    base: "/",
+    publicDir: "static",
+    plugins: [react(), siteDocsAssets()],
+    define: { __SHORTEN_API_PATH__: JSON.stringify(SHORTEN_API_PATH) },
+  };
 });
