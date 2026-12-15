@@ -5,8 +5,7 @@ const flagshipAppId = process.env.FLAGSHIP_APP_ID;
 const flagship = flagshipAppId
   ? {
       FLAGS: bindings.flagship({ id: flagshipAppId }),
-      FLAGSHIP_APP_ID: bindings.text(flagshipAppId),
-      CLOUDFLARE_ACCOUNT_ID: bindings.text(process.env.CLOUDFLARE_ACCOUNT_ID ?? ""),
+      ...(process.env.FLAGSHIP_API_TOKEN ? { FLAGSHIP_API_TOKEN: bindings.secret() } : {}),
     }
   : {};
 
@@ -32,9 +31,10 @@ export default defineConfig({
       LINKS: bindings.kv({ id: "your-kv-namespace-id" }),
       TOKENS: bindings.kv({ id: "your-tokens-kv-namespace-id" }),
       PATTERN_SECRET: bindings.secret(),
-      SPECIAL_REDIRECT_RULES: bindings.text(process.env.SPECIAL_REDIRECT_RULES ?? ""),
+      FLAGSHIP_APP_ID: bindings.secret(),
+      CLOUDFLARE_ACCOUNT_ID: bindings.secret(),
+      SPECIAL_REDIRECT_RULES: bindings.secret(),
       ...flagship,
-      ...(process.env.FLAGSHIP_API_TOKEN ? { FLAGSHIP_API_TOKEN: bindings.secret() } : {}),
     },
   },
 });
