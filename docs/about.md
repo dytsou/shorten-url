@@ -40,7 +40,7 @@ pnpm dev
 
 Production should use a custom hostname and set `workers_dev = false`. Keep `PATTERN_SECRET`, `FLAGSHIP_API_TOKEN`, and provider credentials in `.env` (gitignored) and on the Worker, and keep `CLOUDFLARE_API_TOKEN` in GitHub secrets for CI. Never put them in Vite metadata or tracked configuration. `FRONTEND_URL` and `FRONTEND_PAGES_BASE` select the Pages site used for docs and legacy error/interstitial pages.
 
-Deploys are split. `pnpm run deploy` runs on your machine. It reads `.env` (`PATTERN_SECRET`, `SPECIAL_REDIRECT_RULES`, `FLAGSHIP_APP_ID`, `CLOUDFLARE_ACCOUNT_ID`, `FLAGSHIP_API_TOKEN`, and `FRONTEND_HOME_PATH` when set), sends them to the Worker as secrets, and deploys the full configuration. The GitHub Actions workflow runs `pnpm run deploy:ci`, which only uploads code. It needs only the `CLOUDFLARE_API_TOKEN` secret, and the Worker keeps its values.
+Deploys are split. `pnpm run deploy` runs on your machine. It reads `.env` (`PATTERN_SECRET`, `SPECIAL_REDIRECT_RULES`, `FLAGSHIP_APP_ID`, `CLOUDFLARE_ACCOUNT_ID`, `FLAGSHIP_API_TOKEN`, and `FRONTEND_HOME_PATH` when set), sends them to the Worker as secrets, and deploys the full configuration. The Worker keeps its secrets between deploys.
 
 ### Prerequisites
 
