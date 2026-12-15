@@ -193,6 +193,12 @@ describe('Worker-hosted frontend assets', () => {
       'https://short.example/about?from=footer',
     )
 
+    const apiIndex = await worker(request('/api?from=footer'), environment)
+    expect(apiIndex.status).toBe(308)
+    expect(apiIndex.headers.get('location')).toBe(
+      'https://short.example/api/?from=footer',
+    )
+
     const about = await worker(request('/about'), environment)
     expect(about.status).toBe(200)
     const page = await about.text()
