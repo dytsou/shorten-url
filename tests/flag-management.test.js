@@ -1,10 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { createCsrfToken } from "../src/lib/access.js";
 import { createFlagManagement } from "../src/lib/flag-management.js";
 import { createFlagshipAdapter } from "../src/lib/flagship.js";
 
 const env = {
-  FLAGSHIP_CSRF_SECRET: "test-secret",
   CLOUDFLARE_ACCOUNT_ID: "account",
   FLAGSHIP_APP_ID: "app",
   FLAGSHIP_API_TOKEN: "do-not-leak",
@@ -21,6 +19,13 @@ const definition = {
   ],
   rules: [{ priority: 1, countries: ["SG"], variant: "sg" }],
 };
+const allowed = { ok: true };
+const denied = {
+  ok: false,
+  status: 401,
+  message: "A valid access token is required",
+  reason: "missing_token",
+};
 
 function responses() {
   return {
@@ -33,49 +38,62 @@ function responses() {
   };
 }
 
-function authorizedRequest(url, options = {}) {
-  return new Request(`https://short.example${url}`, {
-    ...options,
-    headers: {
-      "Cf-Access-Jwt-Assertion": "test-token",
-      "Cf-Access-Authenticated-User-Email": "operator@example.com",
-      ...(options.headers || {}),
-    },
-  });
-}
-
 describe("protected Flagship settings", () => {
-  it("rejects requests without a verified Access token", async () => {
-    const management = createFlagManagement({
-      adapter: {},
-      responses: responses(),
-      env,
-      verifyToken: vi.fn().mockResolvedValue(false),
-    });
-    const result = await management.handle(new Request("https://short.example/api"), "flags");
-    expect(result.status).toBe(403);
-  });
-
-  it("requires configured-origin JSON and an HMAC CSRF token for mutations", async () => {
-    const adapter = { createFlag: vi.fn() };
+  it("rejects requests without a valid PAT before reaching the adapter", async () => {
+    const adapter = { listFlags: vi.fn() };
     const management = createFlagManagement({
       adapter,
       responses: responses(),
-      env,
-      verifyToken: vi.fn().mockResolvedValue(true),
+      authorize: vi.fn().mockResolvedValue(denied),
     });
-    const csrfRequest = authorizedRequest("/settings/api/csrf");
-    const csrfResponse = await management.handle(csrfRequest, "csrf");
-    const { csrfToken } = await csrfResponse.json();
-    const request = authorizedRequest("/settings/api/flag", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Origin: "https://attacker.example" },
-      body: JSON.stringify(definition),
+    const result = await management.handle(new Request("https://short.example/api"), "flags");
+    expect(result.status).toBe(401);
+    expect(await result.json()).toEqual({
+      status: 401,
+      message: "A valid access token is required",
     });
-    request.headers.set("X-CSRF-Token", csrfToken);
-    const result = await management.handle(request, "flag");
-    expect(result.status).toBe(403);
-    expect(adapter.createFlag).not.toHaveBeenCalled();
+    expect(adapter.listFlags).not.toHaveBeenCalled();
+  });
+
+  it("serves the shortening flag to an authorized caller", async () => {
+    const providerFlag = {
+      key: "shorten-routing",
+      type: "json",
+      variations: definition.variants.reduce(
+        (all, { key, value }) => ({ ...all, [key]: value }),
+        {}
+      ),
+      default_variation: "control",
+      rules: [],
+      updated_at: "2026-12-01T00:00:00.000Z",
+    };
+    const adapter = { listFlags: vi.fn().mockResolvedValue([providerFlag]) };
+    const management = createFlagManagement({
+      adapter,
+      responses: responses(),
+      authorize: vi.fn().mockResolvedValue(allowed),
+    });
+    const result = await management.handle(
+      new Request("https://short.example/settings/api/flags"),
+      "flags"
+    );
+    expect(result.status).toBe(200);
+    expect((await result.json()).flags).toEqual([
+      expect.objectContaining({ key: "shorten-routing" }),
+    ]);
+  });
+
+  it("no longer exposes a CSRF token route", async () => {
+    const management = createFlagManagement({
+      adapter: {},
+      responses: responses(),
+      authorize: vi.fn().mockResolvedValue(allowed),
+    });
+    const result = await management.handle(
+      new Request("https://short.example/settings/api/csrf"),
+      "unknown"
+    );
+    expect(result.status).toBe(404);
   });
 
   it("rejects unknown fields before calling the management API", async () => {
@@ -83,17 +101,11 @@ describe("protected Flagship settings", () => {
     const management = createFlagManagement({
       adapter,
       responses: responses(),
-      env,
-      verifyToken: vi.fn().mockResolvedValue(true),
+      authorize: vi.fn().mockResolvedValue(allowed),
     });
-    const csrfToken = await createCsrfToken(authorizedRequest("/settings/api/csrf"), env);
-    const request = authorizedRequest("/settings/api/flag", {
+    const request = new Request("https://short.example/settings/api/flag", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Origin: "https://short.example",
-        "X-CSRF-Token": csrfToken,
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...definition, adminHtml: "<script>alert(1)</script>" }),
     });
     const result = await management.handle(request, "flag");

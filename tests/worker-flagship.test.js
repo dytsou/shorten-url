@@ -17,12 +17,7 @@ function env() {
 }
 
 function request(url, country = "SG") {
-  const result = new Request(url, {
-    headers: {
-      "Cf-Access-Jwt-Assertion": "token",
-      "Cf-Access-Authenticated-User-Email": "operator@example.com",
-    },
-  });
+  const result = new Request(url);
   Object.defineProperty(result, "cf", { value: { country } });
   return result;
 }

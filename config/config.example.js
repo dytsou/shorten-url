@@ -92,8 +92,7 @@ const config = {
     app_id: "",
     // Worker secrets/variables used only by protected settings management:
     // CLOUDFLARE_ACCOUNT_ID, FLAGSHIP_APP_ID, FLAGSHIP_API_TOKEN,
-    // FLAGSHIP_CSRF_SECRET, CF_ACCESS_ISSUER, CF_ACCESS_AUDIENCE,
-    // and optionally CF_ACCESS_JWKS_URL.
+    // PATTERN_SECRET (TOKENS KV binding holds the token records).
   },
 
   // Security Configuration

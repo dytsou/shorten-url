@@ -54,8 +54,7 @@ export function createResponses({ worker, endpoints }) {
     return {
       "Access-Control-Allow-Origin": allowedOrigin,
       "Access-Control-Allow-Methods": "POST, GET, PUT, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type, X-CSRF-Token",
-      ...(allowedOrigin === "*" ? {} : { "Access-Control-Allow-Credentials": "true" }),
+      "Access-Control-Allow-Headers": "Content-Type, Authorization",
     };
   }
 

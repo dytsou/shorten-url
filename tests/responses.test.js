@@ -6,7 +6,7 @@ afterEach(() => {
 });
 
 describe("response CORS headers", () => {
-  it("allows the configured frontend to use credentialed settings requests", () => {
+  it("allows the configured frontend to send bearer-token requests", () => {
     const responses = createResponses({
       worker: { cors: "on" },
       endpoints: { frontendOrigin: "https://pages.example" },
@@ -14,10 +14,10 @@ describe("response CORS headers", () => {
 
     expect(responses.jsonHeaders()).toMatchObject({
       "Access-Control-Allow-Origin": "https://pages.example",
-      "Access-Control-Allow-Credentials": "true",
       "Access-Control-Allow-Methods": "POST, GET, PUT, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type, X-CSRF-Token",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization",
     });
+    expect(responses.jsonHeaders()["Access-Control-Allow-Credentials"]).toBeUndefined();
   });
 
   it("keeps wildcard CORS when no frontend origin is configured", () => {

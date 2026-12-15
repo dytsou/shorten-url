@@ -1,4 +1,3 @@
-import { authorizeSettingsRequest, createCsrfToken } from "./access.js";
 import { SHORTENING_FLAG_KEY, fromProviderFlag, validateFlagDefinition } from "./feature-toggle.js";
 import { FlagshipManagementError } from "./flagship.js";
 import { log, logError } from "./observability.js";
@@ -44,18 +43,7 @@ function safeError(error) {
   return { status: 502, message: "Flagship request failed" };
 }
 
-export function createFlagManagement({ adapter, responses, env, verifyToken, allowedOrigins }) {
-  async function authorized(request, mutation = false) {
-    return authorizeSettingsRequest(request, env, { mutation, verifyToken, allowedOrigins });
-  }
-
-  async function handleCsrf(request) {
-    const token = await createCsrfToken(request, env);
-    if (!token)
-      return json(responses, { status: 503, message: "Settings are not configured" }, 503);
-    return json(responses, { csrfToken: token });
-  }
-
+export function createFlagManagement({ adapter, responses, authorize }) {
   async function handleFlags() {
     const flags = await adapter.listFlags();
     const result = (Array.isArray(flags) ? flags : [flags])
@@ -102,7 +90,6 @@ export function createFlagManagement({ adapter, responses, env, verifyToken, all
   }
 
   async function dispatch(request, route) {
-    if (route === "csrf" && request.method === "GET") return handleCsrf(request);
     if (route === "flags" && request.method === "GET") return handleFlags();
     if (route === "flag" && request.method === "POST") return handleCreateFlag(request);
     if (route.startsWith("flag:") && request.method === "PUT") return handleSaveFlag(request);
@@ -113,13 +100,12 @@ export function createFlagManagement({ adapter, responses, env, verifyToken, all
   }
 
   async function handle(request, route) {
-    const mutation = request.method !== "GET";
-    const authorization = await authorized(request, mutation);
+    const authorization = await authorize(request);
     if (!authorization.ok) {
       log("warn", "flagship.settings_denied", { reason: authorization.reason });
       return json(
         responses,
-        { status: authorization.status, message: "Access denied" },
+        { status: authorization.status, message: authorization.message },
         authorization.status
       );
     }

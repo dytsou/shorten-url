@@ -22,20 +22,19 @@ existing shortening page and redirect behavior.
    30%, 70%, and 100% produce a 30/40/30 split. Repeat the same audience
    conditions and bucketing attribute on those rules.
 3. Configure the protected settings API secrets/variables:
-   `CLOUDFLARE_ACCOUNT_ID`, `FLAGSHIP_APP_ID`, `FLAGSHIP_API_TOKEN`,
-   `FLAGSHIP_CSRF_SECRET`, `CF_ACCESS_ISSUER`, and `CF_ACCESS_AUDIENCE`.
-   `CF_ACCESS_JWKS_URL` is optional when the standard Access certificate URL
-   is available.
-4. Deploy behind the same Cloudflare Access application that protects
-   `/shorten`. Operators open `/` in the deployed Worker and switch to the Flagship tab; there is
-   no standalone settings page route.
+   `CLOUDFLARE_ACCOUNT_ID`, `FLAGSHIP_APP_ID`, `FLAGSHIP_API_TOKEN`, and
+   `PATTERN_SECRET`, and bind the `TOKENS` KV namespace. See Access Tokens in
+   the README for issuing owner and member tokens.
+4. Deploy the Worker. Operators open the product page, paste a member or owner
+   token, and switch to the Flagship tab; there is no standalone settings page
+   route.
 
 When the built `frontend/` app is deployed to GitHub Pages or another static
 host, set its `shorten-url-worker-origin` meta tag to the public Worker origin.
 The frontend tabs and settings API requests use that origin. Leave the tag
 empty when the Worker serves the page so the current origin remains the
 fallback. The origin is public and must also match `frontend.workerOrigin` in
-the local config example; do not put any Access, Flagship, or CSRF secret in
+the local config example; do not put any Flagship API token or PATTERN_SECRET in
 the HTML or frontend config.
 
 The settings API uses the documented Cloudflare Flagship management API for
@@ -43,8 +42,8 @@ country targeting, percentage rollouts, listing, creating, updating, and
 enabling the published flag. The API's full-replacement update is the atomic
 publication boundary; there is no second Worker-owned draft store. API tokens
 stay server-side. Writes require
-a verified Access JWT, JSON requests from the Worker or configured frontend
-origin, and an HMAC CSRF token returned by the settings API. A stale
+a member or owner token in the `Authorization: Bearer` header and JSON
+requests. A stale
 `updated_at` value is rejected with
 `409` instead of overwriting another operator's edit.
 

@@ -1,4 +1,3 @@
-import { hasPassedAccess } from "./access.js";
 import { createFlagManagement } from "./flag-management.js";
 import { FLAGSHIP_CONTEXT_ATTRIBUTES } from "./feature-toggle.js";
 import { flagEvaluationFields, log } from "./observability.js";
@@ -18,14 +17,6 @@ function normalizePrefix(prefix) {
   return `/${String(prefix || "").replace(/^\/|\/$/g, "")}`;
 }
 
-function originFromPageUrl(pageUrl) {
-  try {
-    return new URL(pageUrl).origin;
-  } catch {
-    return null;
-  }
-}
-
 function isPathWithin(path, prefix) {
   return path === prefix || path.startsWith(`${prefix}/`);
 }
@@ -33,7 +24,6 @@ function isPathWithin(path, prefix) {
 function managementRoute(path, apiPrefix) {
   const suffix = path === apiPrefix ? "" : path.slice(`${apiPrefix}/`.length);
   const routes = {
-    csrf: "csrf",
     flags: "flags",
     flag: "flag",
     "flag/shorten-routing": "flag:shorten-routing",
@@ -97,27 +87,16 @@ function setTargetingKeyCookie(response, targetingKey) {
 export function createFlagRoutes({
   prefix,
   shorteningPath,
-  pageUrl,
   shortener,
-  env,
   adapter,
-  verifyToken,
-  allowedOrigins = [],
+  authorize,
   createTargetingKey = () => globalThis.crypto.randomUUID(),
 }) {
   const settingsPrefix = normalizePrefix(prefix);
-  const pageOrigin = originFromPageUrl(pageUrl);
-  const trustedOrigins = [
-    ...new Set(
-      [pageOrigin, ...(Array.isArray(allowedOrigins) ? allowedOrigins : [])].filter(Boolean)
-    ),
-  ];
   const management = createFlagManagement({
     adapter,
     responses: shortener,
-    env,
-    verifyToken,
-    allowedOrigins: trustedOrigins,
+    authorize,
   });
   const apiPrefix = `${settingsPrefix}/api`;
 
@@ -130,7 +109,7 @@ export function createFlagRoutes({
   }
 
   async function evaluateShortening(request, path, fallbackResponse) {
-    if (request.method !== "GET" || !hasPassedAccess(request, env)) return null;
+    if (request.method !== "GET") return null;
     if (path !== shorteningPath) return null;
     const country = request.cf?.country;
     const existingTargetingKey = targetingKeyFromRequest(request);

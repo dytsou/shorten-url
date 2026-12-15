@@ -26,10 +26,3 @@ export function createWorkerEnvironment({ assets, links, flags, ...overrides } =
     ...overrides,
   };
 }
-
-export function mockedAccessHeaders() {
-  return {
-    "Cf-Access-Jwt-Assertion": "token",
-    "Cf-Access-Authenticated-User-Email": "operator@example.com",
-  };
-}

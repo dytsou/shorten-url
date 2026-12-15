@@ -174,18 +174,17 @@ async function readResponseBody(response) {
 
 export async function requestJson(
   url,
-  { fetchImpl = globalThis.fetch, method = "GET", body, csrfToken } = {}
+  { fetchImpl = globalThis.fetch, method = "GET", body, token } = {}
 ) {
   if (typeof fetchImpl !== "function") throw new Error("Fetch is not available");
 
   const headers = { Accept: "application/json" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
-  if (csrfToken) headers["X-CSRF-Token"] = csrfToken;
+  if (token) headers.Authorization = `Bearer ${token}`;
 
   const response = await fetchImpl(url, {
     method,
     headers,
-    credentials: "include",
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const responseBody = await readResponseBody(response);
@@ -199,13 +198,14 @@ export async function requestJson(
   return responseBody;
 }
 
-export async function shortenUrl({ url, customSlug }, config, fetchImpl = globalThis.fetch) {
+export async function shortenUrl({ url, customSlug }, config, token, fetchImpl = globalThis.fetch) {
   const payload = { url: url.trim() };
   if (customSlug?.trim()) payload.custom_slug = customSlug.trim();
 
   const result = await requestJson(workerUrl(config.shortenApiPath, config), {
     fetchImpl,
     method: "POST",
+    token,
     body: payload,
   });
   if (typeof result?.short_url !== "string" || !result.short_url) {
@@ -214,30 +214,24 @@ export async function shortenUrl({ url, customSlug }, config, fetchImpl = global
   return result.short_url;
 }
 
-export async function loadSettings(config, fetchImpl = globalThis.fetch) {
-  const [csrf, flags] = await Promise.all([
-    requestJson(settingsApiUrl("/csrf", config), { fetchImpl }),
-    requestJson(settingsApiUrl("/flags", config), { fetchImpl }),
-  ]);
-  if (typeof csrf?.csrfToken !== "string" || !csrf.csrfToken) {
-    throw new WorkerApiError("The settings session could not be established", 502, csrf);
-  }
+export async function loadSettings(config, token, fetchImpl = globalThis.fetch) {
+  const flags = await requestJson(settingsApiUrl("/flags", config), { fetchImpl, token });
   const flag = Array.isArray(flags?.flags)
     ? flags.flags.find((candidate) => candidate?.key === "shorten-routing") || null
     : null;
-  return { csrfToken: csrf.csrfToken, flag };
+  return { flag };
 }
 
 export async function createShorteningFlag(
   definition,
   config,
-  csrfToken,
+  token,
   fetchImpl = globalThis.fetch
 ) {
   return requestJson(settingsApiUrl("/flag", config), {
     fetchImpl,
     method: "POST",
-    csrfToken,
+    token,
     body: definition,
   });
 }
@@ -246,13 +240,13 @@ export async function updateShorteningFlag(
   definition,
   expectedUpdatedAt,
   config,
-  csrfToken,
+  token,
   fetchImpl = globalThis.fetch
 ) {
   return requestJson(settingsApiUrl("/flag/shorten-routing", config), {
     fetchImpl,
     method: "PUT",
-    csrfToken,
+    token,
     body: { ...definition, expectedUpdatedAt },
   });
 }
@@ -260,13 +254,13 @@ export async function updateShorteningFlag(
 export async function publishShorteningFlag(
   expectedUpdatedAt,
   config,
-  csrfToken,
+  token,
   fetchImpl = globalThis.fetch
 ) {
   return requestJson(settingsApiUrl("/flag/shorten-routing/publish", config), {
     fetchImpl,
     method: "POST",
-    csrfToken,
+    token,
     body: { expectedUpdatedAt },
   });
 }

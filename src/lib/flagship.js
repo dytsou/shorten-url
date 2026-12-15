@@ -35,7 +35,6 @@ export class FlagshipManagementError extends Error {
  * @property {string} [CLOUDFLARE_ACCOUNT_ID] Account identifier for management calls.
  * @property {string} [FLAGSHIP_APP_ID] Flagship app identifier for management calls.
  * @property {string} [FLAGSHIP_API_TOKEN] Secret token for management calls.
- * @property {string} [FLAGSHIP_CSRF_SECRET] Secret used for settings CSRF tokens.
  */
 
 function getBinding(env) {

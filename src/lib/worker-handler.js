@@ -1,3 +1,4 @@
+import { authorizeRequest, handleAdminRequest, isAdminPath } from "./auth.js";
 import { fetchFrontendAsset, isFrontendAssetPath } from "./assets.js";
 import { createFlagRoutes } from "./flag-routes.js";
 import { createFlagshipAdapter } from "./flagship.js";
@@ -8,9 +9,20 @@ import { createRuntimeConfig } from "./runtime-config.js";
 const API_DOC_PATHS = new Set(["/api/", "/api/index.html", "/api/openapi.yaml"]);
 const ABOUT_DOC_PATHS = new Set(["/about", "/about.html"]);
 
-async function handleEarlyRequest({ request, requestURL, env, shortener, flagRoutes }) {
+async function handleEarlyRequest({ request, requestURL, env, shortener, flagRoutes, authorize }) {
   if (request.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: shortener.htmlHeaders() });
+  }
+
+  if (isAdminPath(requestURL.pathname)) return handleAdminRequest(request, env);
+  if (request.method === "POST") {
+    const authorization = await authorize(request);
+    if (!authorization.ok) {
+      return shortener.jsonResponse(
+        { status: authorization.status, message: authorization.message },
+        authorization.status
+      );
+    }
   }
 
   const settingsResponse = flagRoutes.handleSettings(request, requestURL.pathname);
@@ -76,13 +88,13 @@ export function createWorkerHandler({
   config: fixedConfig,
   configOverrides = {},
   flagshipAdapter,
-  verifyToken,
 } = {}) {
   return async function workerHandler(request, env = {}) {
     const config = fixedConfig || createRuntimeConfig(env, configOverrides);
     const requestURL = new URL(request.url);
     const endpoints = endpointsFromFrontend(config.frontend);
     const homePath = config.frontend.homePath || "/";
+    const authorize = (authorizedRequest) => authorizeRequest(authorizedRequest, env);
     const shortener = createShortener({
       worker: {
         ...config.worker,
@@ -90,16 +102,13 @@ export function createWorkerHandler({
       },
       endpoints,
       kv: env.LINKS,
-      env,
     });
     const flagRoutes = createFlagRoutes({
       prefix: "/settings",
       shorteningPath: homePath,
-      pageUrl: new URL(homePath, requestURL.origin).href,
       shortener,
-      env,
       adapter: flagshipAdapter || createFlagshipAdapter(env),
-      verifyToken,
+      authorize,
     });
 
     const earlyResponse = await handleEarlyRequest({
@@ -108,6 +117,7 @@ export function createWorkerHandler({
       env,
       shortener,
       flagRoutes,
+      authorize,
     });
     if (earlyResponse) return earlyResponse;
     return handlePageRequest({

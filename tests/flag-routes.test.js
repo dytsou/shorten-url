@@ -1,8 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { createCsrfToken } from "../src/lib/access.js";
 import { createFlagRoutes } from "../src/lib/flag-routes.js";
 
-const env = { FLAGSHIP_CSRF_SECRET: "test-secret" };
+const allowAll = () => vi.fn().mockResolvedValue({ ok: true });
 
 function shortener() {
   return {
@@ -15,11 +14,7 @@ function shortener() {
 
 function accessRequest(url, extraHeaders = {}, cf = { country: "SG" }) {
   const request = new Request(`https://short.example${url}`, {
-    headers: {
-      "Cf-Access-Jwt-Assertion": "token",
-      "Cf-Access-Authenticated-User-Email": "operator@example.com",
-      ...extraHeaders,
-    },
+    headers: extraHeaders,
   });
   Object.defineProperty(request, "cf", { value: cf });
   return request;
@@ -35,11 +30,9 @@ describe("Flagship route adapters", () => {
     const routes = createFlagRoutes({
       prefix: "/settings",
       shorteningPath: "/",
-      pageUrl: "https://frontend.example",
       shortener: shortener(),
-      env,
       adapter,
-      verifyToken: vi.fn().mockResolvedValue(true),
+      authorize: allowAll(),
     });
 
     const response = await routes.evaluateShortening(accessRequest("/"), "/");
@@ -55,9 +48,7 @@ describe("Flagship route adapters", () => {
     const routes = createFlagRoutes({
       prefix: "/settings",
       shorteningPath: "/",
-      pageUrl: "https://frontend.example",
       shortener: shortener(),
-      env,
       adapter,
       createTargetingKey: () => targetingKey,
     });
@@ -86,9 +77,7 @@ describe("Flagship route adapters", () => {
     const routes = createFlagRoutes({
       prefix: "/settings",
       shorteningPath: "/",
-      pageUrl: "https://frontend.example",
       shortener: shortener(),
-      env,
       adapter,
       createTargetingKey: () => "visitor-key-1234567890",
     });
@@ -128,11 +117,9 @@ describe("Flagship route adapters", () => {
     const routes = createFlagRoutes({
       prefix: "/settings",
       shorteningPath: "/",
-      pageUrl: "https://frontend.example",
       shortener: shortener(),
-      env,
       adapter,
-      verifyToken: vi.fn().mockResolvedValue(true),
+      authorize: allowAll(),
     });
 
     const response = await routes.handleSettings(accessRequest("/settings"), "/settings");
@@ -152,11 +139,9 @@ describe("Flagship route adapters", () => {
     const routes = createFlagRoutes({
       prefix: "/settings",
       shorteningPath: "/",
-      pageUrl: "https://frontend.example",
       shortener: shortener(),
-      env,
       adapter,
-      verifyToken: vi.fn().mockResolvedValue(true),
+      authorize: allowAll(),
     });
     expect(await routes.evaluateShortening(accessRequest("/"), "/")).toBeNull();
     expect(adapter.evaluate).toHaveBeenCalledTimes(1);
@@ -165,34 +150,24 @@ describe("Flagship route adapters", () => {
     expect((await settingsPage.json()).message).toBe("Settings route not found");
   });
 
-  it("allows API mutations from the configured frontend origin", async () => {
+  it("passes settings mutations to the management API once authorized", async () => {
     const adapter = { createFlag: vi.fn() };
-    const page = shortener();
+    const authorize = allowAll();
     const routes = createFlagRoutes({
       prefix: "/settings",
       shorteningPath: "/",
-      pageUrl: "https://pages.example/shorten-url/",
-      shortener: page,
-      env: { ...env, FLAGSHIP_CSRF_SECRET: "test-secret" },
+      shortener: shortener(),
       adapter,
-      verifyToken: vi.fn().mockResolvedValue(true),
+      authorize,
     });
     const request = new Request("https://short.example/settings/api/flag", {
       method: "POST",
-      headers: {
-        Origin: "https://pages.example",
-        "Content-Type": "application/json",
-        "Cf-Access-Jwt-Assertion": "token",
-        "Cf-Access-Authenticated-User-Email": "operator@example.com",
-      },
+      headers: { "Content-Type": "application/json" },
       body: "{}",
     });
-    request.headers.set(
-      "X-CSRF-Token",
-      await createCsrfToken(request, { ...env, FLAGSHIP_CSRF_SECRET: "test-secret" })
-    );
 
     const response = await routes.handleSettings(request, "/settings/api/flag");
-    expect(response.status).not.toBe(403);
+    expect(authorize).toHaveBeenCalledWith(request);
+    expect(response.status).toBe(400);
   });
 });

@@ -1,11 +1,10 @@
-import { hasPassedAccess } from "./access.js";
 import { createKvStore } from "./kv.js";
 import { log, logError, traceSpan } from "./observability.js";
 import { createResponses } from "./responses.js";
 import { isUrlSafe } from "./safety.js";
 import { isValidCustomSlug, isValidUrl } from "./validate.js";
 
-export function createShortener({ worker, endpoints, kv, env }) {
+export function createShortener({ worker, endpoints, kv }) {
   const responses = createResponses({ worker, endpoints });
   const kvStore = createKvStore({ worker, kv });
   const reservedSlugSet = new Set(worker.reserved_slugs.map((s) => s.toLowerCase()));
@@ -44,7 +43,7 @@ export function createShortener({ worker, endpoints, kv, env }) {
   async function handleShorten(
     request,
     requestURL,
-    { apiPath = "/", allowedApiPaths = ["/"], requireAccess = true } = {}
+    { apiPath = "/", allowedApiPaths = ["/"] } = {}
   ) {
     return traceSpan("shorten", async (span) => {
       if (span.isTraced) span.setAttribute("api.path", apiPath);
@@ -53,11 +52,6 @@ export function createShortener({ worker, endpoints, kv, env }) {
         allowedApiPaths instanceof Set ? allowedApiPaths : new Set(allowedApiPaths);
       if (!allowedPaths.has(apiPath)) {
         return jsonResponse({ status: 404, message: "Invalid API path" }, 404);
-      }
-
-      if (requireAccess && !hasPassedAccess(request, env)) {
-        log("warn", "shorten.access_denied", { api: { path: apiPath } });
-        return errorResponse("You must use WARP to shorten the URL", 403, request);
       }
 
       let body;

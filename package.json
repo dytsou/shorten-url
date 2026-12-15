@@ -62,5 +62,9 @@
     "frontend/",
     "README.md",
     "LICENSE"
-  ]
+  ],
+  "dependencies": {
+    "@dytsou/pattern": "2.0.4",
+    "hono": "4.13.23"
+  }
 }

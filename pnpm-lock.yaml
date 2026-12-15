@@ -14,6 +14,13 @@ overrides:
 importers:
 
   .:
+    dependencies:
+      '@dytsou/pattern':
+        specifier: 2.0.4
+        version: 2.0.4(hono@4.13.23)
+      hono:
+        specifier: 4.13.23
+        version: 4.13.23
     devDependencies:
       prettier:
         specifier: ^3.7.4
@@ -76,6 +83,19 @@ packages:
   '@cspotcode/source-map-support@0.8.1':
     resolution: {integrity: sha512-IchNf6dN4tHoMFIn/7OE8LWZ19Y6q/67Bmf6vnGREv8RSbBVb9LPJxEcnwrcwX6ixSvaiGoomAUvu4YSxXrVgw==}
     engines: {node: '>=12'}
+
+  '@dytsou/pattern@2.0.4':
+    resolution: {integrity: sha512-C7zl4NnpoPYOOPL529ifk/6XsZ+yJWD478U2MsB/WzHMkAW8/kD4Nx/2qhe/WhQ44kqe7NlWMG1MJUb3Acr1Mg==}
+    engines: {node: '>=20', pnpm: '>=12'}
+    hasBin: true
+    peerDependencies:
+      fast-check: ^4.0.0
+      hono: ^4.0.0
+    peerDependenciesMeta:
+      fast-check:
+        optional: true
+      hono:
+        optional: true
 
   '@emnapi/runtime@1.11.3':
     resolution: {integrity: sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA==}
@@ -616,6 +636,10 @@ packages:
     engines: {node: ^8.16.0 || ^10.6.0 || >=11.0.0}
     os: [darwin]
 
+  hono@4.13.23:
+    resolution: {integrity: sha512-OS90dj7dcsftEEWCOef8jRbnHE5lbrOq0hNRqjSyPsOnaGZvvfof1KS05hQNb4kUOCfDq1mG3PmHoX37DMnHQg==}
+    engines: {node: '>=16.9.0'}
+
   kleur@4.1.5:
     resolution: {integrity: sha512-o+NO+8WrRiQEE4/7nwRJhN1HWpVmJm511pBHUxPLtp0BUISzlBplORYSmTclCnJvQq2tKu/sgl3xVpkc7ZWuQQ==}
     engines: {node: '>=6'}
@@ -861,6 +885,10 @@ snapshots:
   '@cspotcode/source-map-support@0.8.1':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.9
+
+  '@dytsou/pattern@2.0.4(hono@4.13.23)':
+    optionalDependencies:
+      hono: 4.13.23
 
   '@emnapi/runtime@1.11.3':
     dependencies:
@@ -1238,6 +1266,8 @@ snapshots:
 
   fsevents@2.3.3:
     optional: true
+
+  hono@4.13.23: {}
 
   kleur@4.1.5: {}
 

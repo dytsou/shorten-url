@@ -116,12 +116,13 @@ describe("frontend workspace tabs", () => {
 });
 
 describe("frontend API calls", () => {
-  it("posts the shortener payload and includes credentials for Access", async () => {
+  it("posts the shortener payload with the access token as a Bearer header", async () => {
     const config = { workerOrigin: "https://worker.example", shortenApiPath: "/" };
     const calls = [];
     const shortUrl = await shortenUrl(
       { url: " https://example.com/path ", customSlug: " launch " },
       config,
+      "pat.token",
       async (url, options) => {
         calls.push({ url, options });
         return response({ short_url: "https://worker.example/launch" }, 201);
@@ -130,19 +131,19 @@ describe("frontend API calls", () => {
 
     expect(shortUrl).toBe("https://worker.example/launch");
     expect(calls[0].url).toBe("https://worker.example/");
-    expect(calls[0].options.credentials).toBe("include");
+    expect(calls[0].options.credentials).toBeUndefined();
+    expect(calls[0].options.headers.Authorization).toBe("Bearer pat.token");
     expect(JSON.parse(calls[0].options.body)).toEqual({
       url: "https://example.com/path",
       custom_slug: "launch",
     });
   });
 
-  it("loads the CSRF token and the shortening flag", async () => {
+  it("loads the shortening flag with the access token", async () => {
     const config = { workerOrigin: "https://worker.example", settingsPath: "/settings" };
     const requested = [];
-    const settings = await loadSettings(config, async (url) => {
-      requested.push(url);
-      if (url.endsWith("/csrf")) return response({ csrfToken: "csrf-token" });
+    const settings = await loadSettings(config, "pat.token", async (url, options) => {
+      requested.push({ url, authorization: options.headers.Authorization });
       return response({
         flags: [
           {
@@ -158,10 +159,8 @@ describe("frontend API calls", () => {
     });
 
     expect(requested).toEqual([
-      "https://worker.example/settings/api/csrf",
-      "https://worker.example/settings/api/flags",
+      { url: "https://worker.example/settings/api/flags", authorization: "Bearer pat.token" },
     ]);
-    expect(settings.csrfToken).toBe("csrf-token");
     expect(settings.flag.updatedAt).toBe("v1");
   });
 
@@ -178,7 +177,7 @@ describe("frontend API calls", () => {
       },
       "2026-09-05T00:00:00Z",
       config,
-      "csrf-token",
+      "pat.token",
       async (url, options) => {
         calls.push({ url, options });
         return response({ flag: { key: "shorten-routing" } });
@@ -186,7 +185,7 @@ describe("frontend API calls", () => {
     );
 
     expect(calls[0].url).toBe("https://worker.example/settings/api/flag/shorten-routing");
-    expect(calls[0].options.headers["X-CSRF-Token"]).toBe("csrf-token");
+    expect(calls[0].options.headers.Authorization).toBe("Bearer pat.token");
     expect(JSON.parse(calls[0].options.body).expectedUpdatedAt).toBe("2026-09-05T00:00:00Z");
   });
 });

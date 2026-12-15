@@ -9,7 +9,7 @@ A URL shortener built with Cloudflare Workers, Cloudflare KV, and a responsive R
 
 - **URL Shortening**: Create short links stored in Cloudflare KV and redirect with HTTP 302
 - **Custom Slugs**: Optionally choose a slug using letters, numbers, hyphens, or underscores
-- **Cloudflare Access**: The Worker checks for Cloudflare Access JWT and email headers before creating links
+- **Access Tokens**: Shortening and the settings API require a personal access token from `@dytsou/pattern`
 - **Responsive Design**: Worker-hosted React interface supports desktop and mobile screens
 - **Flagship Controls**: Shorten and protected Flagship views share one interface
 - **Unique Links**: Optionally reuse the same short key when the destination URL already exists
@@ -33,17 +33,17 @@ For a clean local setup, install both declared packages and use the root command
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm --dir frontend install --frozen-lockfile --ignore-scripts
 cp wrangler.toml.example wrangler.toml
-# Set a real LINKS namespace and production-only Access values in wrangler.toml or secrets.
+# Set a real LINKS namespace, a TOKENS namespace, and PATTERN_SECRET in wrangler.toml or secrets.
 pnpm build
 pnpm dev
 ```
 
 `pnpm dev`, `pnpm preview`, and `pnpm deploy` build `frontend/dist` before running Wrangler. The production Worker serves the UI at `GET /shorten`; `GET /` proxies the documentation landing page from Cloudflare Pages, while `GET /api/` serves the API reference bundled into Worker assets. Shortening requests stay at `POST /`, and protected settings APIs stay under `/settings/api/*`.
 
-Production must use an Access-protected custom hostname, set `workers_dev = false`, and set `ACCESS_ALLOWED_HOSTS` to that hostname. Keep `CLOUDFLARE_API_TOKEN`, `FLAGSHIP_CSRF_SECRET`, and provider credentials in Cloudflare/GitHub secrets, never Vite metadata or tracked configuration. `FRONTEND_URL` and `FRONTEND_PAGES_BASE` select the Pages site used for docs and legacy error/interstitial pages.
+Production should use a custom hostname and set `workers_dev = false`. Keep `CLOUDFLARE_API_TOKEN`, `PATTERN_SECRET`, `FLAGSHIP_API_TOKEN`, and provider credentials in Cloudflare/GitHub secrets, never Vite metadata or tracked configuration. `FRONTEND_URL` and `FRONTEND_PAGES_BASE` select the Pages site used for docs and legacy error/interstitial pages.
 
 The Worker deployment workflow reads the non-secret GitHub variables
-`LINKS_KV_NAMESPACE_ID` and `ACCESS_ALLOWED_HOSTS`, plus the
+`LINKS_KV_NAMESPACE_ID` and `TOKENS_KV_NAMESPACE_ID`, plus the
 `CLOUDFLARE_API_TOKEN` secret, to create its ignored `wrangler.toml` at build
 time.
 
@@ -73,13 +73,13 @@ corepack enable
 pnpm install
 ```
 
-The Worker serves the product UI from `ASSETS`. To deploy manually, install both packages, create the local Wrangler file from the tracked example, set the `LINKS` namespace ID and Access hostname, then build and deploy:
+The Worker serves the product UI from `ASSETS`. To deploy manually, install both packages, create the local Wrangler file from the tracked example, set the `LINKS` and `TOKENS` namespace IDs, then build and deploy:
 
 ```bash
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm --dir frontend install --frozen-lockfile --ignore-scripts
 cp wrangler.toml.example wrangler.toml
-# Set the LINKS namespace ID and ACCESS_ALLOWED_HOSTS.
+# Set the LINKS and TOKENS namespace IDs.
 pnpm build
 pnpm exec wrangler login
 pnpm deploy
@@ -96,6 +96,18 @@ This repository's Cloudflare Pages project publishes `docs/` from the `productio
 For custom error and interstitial pages, set `frontend.pagesBase` to the directory containing those files.
 
 The Worker returns short URLs using the request's origin, so configure its public domain in Cloudflare separately from `frontend.url`.
+
+## 🔑 Access Tokens
+
+Shortening (`POST /`, `POST /shorten`) and the Flagship settings API (`/settings/api/*`) require a personal access token issued by [`@dytsou/pattern`](https://www.npmjs.com/package/@dytsou/pattern). Send it as `Authorization: Bearer <token>`.
+
+1. Set the Worker secret `PATTERN_SECRET` (at least 32 bytes, for example `openssl rand -base64 32`) and bind a KV namespace as `TOKENS`.
+2. Create the first owner token once with the CLI, which calls `/admin/bootstrap` with the same secret. Put `PATTERN_SECRET` in `.prod.vars` first:
+   `npx pattern-admin bootstrap https://<your-host> --env-file .prod.vars`
+3. Sign in at `/admin/login` with the owner token, then issue member tokens on `/admin/manage/`. Members can create links and manage the shortening flag. Only owners can open `/admin/`.
+4. Paste a token into the Access token field in the UI. The browser keeps it in `sessionStorage` for that tab only.
+
+Grants for owner and member tokens are defined in `src/lib/auth.js`. Revoke a token on `/admin/manage/`; revocation reaches every location within about a minute.
 
 ## ⚙️ Configuration Options
 
@@ -145,7 +157,7 @@ The Worker returns short URLs using the request's origin, so configure its publi
 
 ### Custom Domain
 
-1. Add a custom domain to the Cloudflare Worker and protect it with Cloudflare Access.
+1. Add a custom domain to the Cloudflare Worker.
 2. Add a custom domain to the Cloudflare Pages project for documentation.
 3. Set `frontend.url` and `frontend.pagesBase` to the Pages origin used for the production docs proxy.
 
@@ -197,7 +209,7 @@ The API reference is a static Swagger UI built from `docs/api/` and bundled into
 }
 ```
 
-The endpoint stays at the origin root even when the production page is mounted at `/shorten`. `custom_slug` is optional. The default Worker template requires Cloudflare Access headers before creating a link.
+The endpoint stays at the origin root even when the production page is mounted at `/shorten`. `custom_slug` is optional. The default Worker template requires a Bearer access token before creating a link.
 
 **Response (201 Created):**
 
@@ -230,11 +242,10 @@ Redirects to the stored destination with HTTP 302. Query parameters from the sho
 
 ### Flagship Management API
 
-The authenticated control plane manages the `shorten-routing` flag under `/settings/api`. Requests require Cloudflare Access authentication. Fetch a CSRF token before sending a write; POST and PUT requests must include that token in `X-CSRF-Token`, use `application/json`, and come from the same origin as the UI.
+The authenticated control plane manages the `shorten-routing` flag under `/settings/api`. Every request needs an `Authorization: Bearer <token>` header with a member or owner token. Writes send `application/json`.
 
 | Method | Path                                         | Purpose                                                   |
 | ------ | -------------------------------------------- | --------------------------------------------------------- |
-| `GET`  | `/settings/api/csrf`                         | Get a CSRF token for the signed-in Access user and origin |
 | `GET`  | `/settings/api/flags`                        | Read the saved shortening flag                            |
 | `POST` | `/settings/api/flag`                         | Create the `shorten-routing` flag                         |
 | `PUT`  | `/settings/api/flag/shorten-routing`         | Save a draft with `expectedUpdatedAt` concurrency control |
@@ -250,12 +261,10 @@ Targeting rules are evaluated by ascending priority. Conditions in a rule are co
 # Start local development server (see wrangler.toml for port / host)
 pnpm dev
 
-# Local-only example. The handler checks for both headers; Cloudflare Access must
-# authenticate production requests before they reach the Worker.
+# Replace TOKEN with a member token issued from /admin/manage/
 curl -X POST http://localhost:8787/ \
   -H "Content-Type: application/json" \
-  -H "Cf-Access-Jwt-Assertion: local-test" \
-  -H "Cf-Access-Authenticated-User-Email: you@example.com" \
+  -H "Authorization: Bearer $TOKEN" \
   -d '{"url": "https://example.com"}'
 ```
 
@@ -288,7 +297,7 @@ shorten-url/
 ## Security Considerations
 
 - Keep API keys out of version control; store them with Wrangler secrets
-- Configure a Cloudflare Access policy in front of the Worker; the handler checks for Access headers but does not verify JWT signatures itself
+- Issue member tokens with the narrowest grants you need, and revoke them on `/admin/manage/` when they are no longer used
 - The Worker has no built-in per-IP rate limit or blocked-domain list
 - Consider enabling Google Safe Browsing for redirect destinations
 - Regularly monitor your KV storage usage
@@ -326,7 +335,7 @@ shorten-url/
 
 **Rate limiting issues:**
 
-- The Worker does not currently rate-limit requests. Protect shortening with Cloudflare Access or add a rate limiter.
+- The Worker does not currently rate-limit requests. Add a rate limiter in front of shortening.
 
 ## License
 
@@ -350,12 +359,12 @@ If you encounter any issues or have questions:
 
 ## Deployment Checklist
 
-- [ ] Set `LINKS_KV_NAMESPACE_ID` and `ACCESS_ALLOWED_HOSTS` for Worker deployment
+- [ ] Set `LINKS_KV_NAMESPACE_ID` and `TOKENS_KV_NAMESPACE_ID` for Worker deployment
 - [ ] Build the React frontend into `frontend/dist`
 - [ ] Deployed `docs/` to Cloudflare Pages
 - [ ] Created Cloudflare KV namespace
 - [ ] Configured `wrangler.toml` with correct KV namespace ID
-- [ ] Protected the Worker with a Cloudflare Access policy
+- [ ] Set `PATTERN_SECRET` and create the first owner token
 - [ ] Deployed the Worker using `pnpm deploy`
 - [ ] Tested URL shortening at `POST /`
 - [ ] Verified copy-to-clipboard feature works
