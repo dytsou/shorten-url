@@ -11,6 +11,7 @@ import {
   isAdminPath,
   LOGIN_PATH,
 } from '../middleware/auth.ts'
+import { isReadMethod } from '../shared/http.ts'
 import {
   flagshipPagePath,
   isPathWithin,
@@ -115,7 +116,7 @@ async function handleApiRequest(ctx: EarlyContext): Promise<Response | null> {
 
 async function handleDocsRequest(ctx: EarlyContext): Promise<Response | null> {
   const { request, requestURL, env } = ctx
-  if (request.method !== 'GET' && request.method !== 'HEAD') return null
+  if (!isReadMethod(request.method)) return null
 
   const { pathname, search } = requestURL
   const redirectTarget = DOC_REDIRECTS.get(pathname)
