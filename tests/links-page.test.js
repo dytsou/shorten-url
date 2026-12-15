@@ -113,7 +113,7 @@ describe("short-link management page", () => {
         mode: "rules",
         cidr: "203.0.113.0/24",
         rule_url: "https://vip.example/",
-        fallback: A,
+        ip_fallback: A,
       }),
       env
     );

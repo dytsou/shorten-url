@@ -1,3 +1,6 @@
+import { css, Style } from "hono/css";
+import { html } from "hono/html";
+import { HtmlEscapedCallbackPhase, resolveCallback } from "hono/utils/html";
 import { randomString, sha512 } from "./crypto.js";
 import { LOGIN_PATH, authorizeRequest } from "./auth.js";
 import { isValidCustomSlug } from "./validate.js";
@@ -29,13 +32,198 @@ const PAGE_HEADERS = {
   "x-robots-tag": "noindex",
 };
 
-function escapeHtml(value) {
-  return String(value)
-    .replaceAll("&", "&amp;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
-}
+const pageStyles = css`
+  :-hono-global {
+    :root {
+      color-scheme: light dark;
+      font-family: system-ui, sans-serif;
+    }
+    body {
+      margin: 0;
+      background: #f6f6f4;
+      color: #1c1c1a;
+    }
+    main {
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+    }
+    a {
+      color: inherit;
+    }
+    h1 {
+      font-size: 1.5rem;
+      margin: 0.5rem 0;
+    }
+    h2 {
+      font-size: 1.1rem;
+      margin: 1.5rem 0 0.5rem;
+    }
+    input,
+    select {
+      box-sizing: border-box;
+      padding: 8px;
+      font: inherit;
+      border: 1px solid #8a8a84;
+      border-radius: 6px;
+      background: #fff;
+      color: inherit;
+    }
+    label {
+      display: block;
+      font-weight: 600;
+      margin: 10px 0 4px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+      border-radius: 8px;
+    }
+    th,
+    td {
+      text-align: left;
+      vertical-align: top;
+      padding: 8px;
+      border-bottom: 1px solid #e4e4de;
+      font-size: 14px;
+    }
+    button {
+      padding: 8px 14px;
+      font: inherit;
+      font-weight: 600;
+      border: 0;
+      border-radius: 6px;
+      background: #1c1c1a;
+      color: #f6f6f4;
+      cursor: pointer;
+    }
+    @media (prefers-color-scheme: dark) {
+      body {
+        background: #161614;
+        color: #ecece8;
+      }
+      table,
+      input,
+      select {
+        background: #1f1f1c;
+        border-color: #6b6b65;
+      }
+      th,
+      td {
+        border-color: #33332f;
+      }
+      button {
+        background: #ecece8;
+        color: #161614;
+      }
+    }
+  }
+`;
+
+const card = css`
+  background: #fff;
+  border: 1px solid #d4d4ce;
+  border-radius: 8px;
+  padding: 16px;
+  margin-top: 12px;
+  @media (prefers-color-scheme: dark) {
+    background: #1f1f1c;
+    border-color: #6b6b65;
+  }
+`;
+
+const row = css`
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+  & input {
+    flex: 1;
+  }
+`;
+
+const muted = css`
+  color: #6b6b65;
+  @media (prefers-color-scheme: dark) {
+    color: #a4a49c;
+  }
+`;
+
+const enabledText = css`
+  color: #1d6b32;
+  @media (prefers-color-scheme: dark) {
+    color: #7bd38f;
+  }
+`;
+
+const disabledText = css`
+  color: #8a1c1c;
+  @media (prefers-color-scheme: dark) {
+    color: #ff9a9a;
+  }
+`;
+
+const actions = css`
+  white-space: nowrap;
+  & form {
+    display: inline;
+    margin-left: 8px;
+  }
+`;
+
+const buttons = css`
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+`;
+
+const secondary = css`
+  background: #e4e4de;
+  color: #1c1c1a;
+  @media (prefers-color-scheme: dark) {
+    background: #33332f;
+    color: #ecece8;
+  }
+`;
+
+const danger = css`
+  background: #8a1c1c;
+  color: #fff;
+  @media (prefers-color-scheme: dark) {
+    background: #b03a3a;
+  }
+`;
+
+const noticeBox = css`
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #e4f1e6;
+  @media (prefers-color-scheme: dark) {
+    background: #1f3a25;
+  }
+`;
+
+const errorBox = css`
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #f7dada;
+  color: #7a1313;
+  @media (prefers-color-scheme: dark) {
+    background: #4a1d1d;
+    color: #ffd6d6;
+  }
+`;
+
+const linkForm = css`
+  &:has(#mode option[value="single"]:checked) [data-modes]:not([data-modes~="single"]),
+  &:has(#mode option[value="ab"]:checked) [data-modes]:not([data-modes~="ab"]),
+  &:has(#mode option[value="rules"]:checked) [data-modes]:not([data-modes~="rules"]) {
+    display: none;
+  }
+`;
+
+const lineBreak = html`<br />`;
 
 function redirect(location) {
   return new Response(null, { status: 303, headers: { Location: location } });
@@ -96,7 +284,9 @@ function readDraft(form) {
       cidr: cidrs[index] ?? "",
       url: ruleUrls[index] ?? "",
     })),
-    fallback: String(form.get("fallback") ?? "").trim(),
+    fallback: String(
+      form.get(String(form.get("mode")) === "rules" ? "ip_fallback" : "fallback") ?? ""
+    ).trim(),
   };
 }
 
@@ -110,156 +300,194 @@ function describeLink(value) {
   let lines;
   if (link.type === "single") {
     label = "Single";
-    lines = [escapeHtml(link.url)];
+    lines = [link.url];
   } else if (link.type === "split") {
     label = "A/B split";
     const total = link.variants.reduce((sum, variant) => sum + variant.weight, 0);
     lines = link.variants.map(
       (variant) =>
-        `${escapeHtml(variant.url)} <span class="muted">${((variant.weight / total) * 100).toFixed(1)}%</span>`
+        html`${variant.url}
+          <span class="${muted}">${((variant.weight / total) * 100).toFixed(1)}%</span>`
     );
   } else {
     label = "IP rules";
-    lines = link.rules.map((rule) => `${escapeHtml(rule.cidr)} → ${escapeHtml(rule.url)}`);
-    lines.push(`<span class="muted">everyone else →</span> ${escapeHtml(link.fallback)}`);
+    lines = link.rules.map((rule) => html`${rule.cidr} → ${rule.url}`);
+    lines.push(html`<span class="${muted}">everyone else →</span> ${link.fallback}`);
   }
   if (link.type !== "rules" && link.fallback) {
-    lines.push(`<span class="muted">when disabled →</span> ${escapeHtml(link.fallback)}`);
+    lines.push(html`<span class="${muted}">when disabled →</span> ${link.fallback}`);
   }
-  return { label, details: lines.join("<br>"), enabled: link.enabled };
+  return {
+    label,
+    details: lines.flatMap((line, index) => (index ? [lineBreak, line] : [line])),
+    enabled: link.enabled,
+  };
 }
 
-function pageHtml({ page, homePath, draft, editing, rows, nextCursor, notice, error }) {
-  const variantRows = draft.variants
-    .map(
-      (variant) => `
-        <div class="row">
-          <input name="url" type="url" placeholder="https://example.com/a" value="${escapeHtml(variant.url)}" />
-          <input name="weight" type="number" min="1" max="100" placeholder="%" value="${escapeHtml(variant.weight)}" />
-        </div>`
-    )
-    .join("");
-  const ruleRows = draft.rules
-    .map(
-      (rule) => `
-        <div class="row">
-          <input name="cidr" placeholder="203.0.113.0/24 or 2001:db8::/32" value="${escapeHtml(rule.cidr)}" />
-          <input name="rule_url" type="url" placeholder="https://example.com/vip" value="${escapeHtml(rule.url)}" />
-        </div>`
-    )
-    .join("");
-  const tableRows = rows
-    .map(({ key, value }) => {
-      const described = describeLink(value);
-      return `<tr>
-        <td><a href="/${escapeHtml(key)}">/${escapeHtml(key)}</a></td>
-        <td>${described.label}<br><span class="${described.enabled ? "on" : "off"}">${described.enabled ? "Enabled" : "Disabled"}</span></td>
-        <td>${described.details}</td>
-        <td class="actions">
-          <a href="${escapeHtml(page)}?edit=${encodeURIComponent(key)}">Edit</a>
-          <form method="post" action="${escapeHtml(page)}/toggle">
-            <input type="hidden" name="key" value="${escapeHtml(key)}" />
-            <button type="submit" class="secondary">${described.enabled ? "Disable" : "Enable"}</button>
-          </form>
-          <form method="post" action="${escapeHtml(page)}/delete">
-            <input type="hidden" name="key" value="${escapeHtml(key)}" />
-            <button type="submit" class="danger">Delete</button>
-          </form>
-        </td>
-      </tr>`;
-    })
-    .join("");
-  return `<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="robots" content="noindex" />
-    <title>Short links</title>
-    <style>
-      :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
-      body { margin: 0; background: #f6f6f4; color: #1c1c1a; }
-      main { max-width: 1000px; margin: 0 auto; padding: 24px 16px 48px; }
-      a { color: inherit; }
-      h1 { font-size: 1.5rem; margin: 0.5rem 0; }
-      h2 { font-size: 1.1rem; margin: 1.5rem 0 0.5rem; }
-      .card { background: #fff; border: 1px solid #d4d4ce; border-radius: 8px; padding: 16px; margin-top: 12px; }
-      .row { display: flex; gap: 8px; margin-bottom: 8px; }
-      .row input { flex: 1; }
-      input, select { box-sizing: border-box; padding: 8px; font: inherit; border: 1px solid #8a8a84; border-radius: 6px; background: #fff; color: inherit; }
-      label { display: block; font-weight: 600; margin: 10px 0 4px; }
-      table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; }
-      th, td { text-align: left; vertical-align: top; padding: 8px; border-bottom: 1px solid #e4e4de; font-size: 14px; }
-      .muted { color: #6b6b65; }
-      .on { color: #1d6b32; }
-      .off { color: #8a1c1c; }
-      .actions { white-space: nowrap; }
-      .actions form { display: inline; margin-left: 8px; }
-      .buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
-      button { padding: 8px 14px; font: inherit; font-weight: 600; border: 0; border-radius: 6px; background: #1c1c1a; color: #f6f6f4; cursor: pointer; }
-      button.secondary { background: #e4e4de; color: #1c1c1a; }
-      button.danger { background: #8a1c1c; color: #fff; }
-      .notice { padding: 10px 12px; border-radius: 6px; background: #e4f1e6; }
-      .error { padding: 10px 12px; border-radius: 6px; background: #f7dada; color: #7a1313; }
-      @media (prefers-color-scheme: dark) {
-        body { background: #161614; color: #ecece8; }
-        .card, table, input, select { background: #1f1f1c; border-color: #6b6b65; }
-        th, td { border-color: #33332f; }
-        .muted { color: #a4a49c; }
-        .on { color: #7bd38f; }
-        .off { color: #ff9a9a; }
-        .notice { background: #1f3a25; }
-        .error { background: #4a1d1d; color: #ffd6d6; }
-        button { background: #ecece8; color: #161614; }
-        button.secondary { background: #33332f; color: #ecece8; }
-        button.danger { background: #b03a3a; color: #fff; }
-      }
-    </style>
-  </head>
-  <body>
-    <main>
-      <p><a href="${escapeHtml(homePath)}">← Shorten URL</a></p>
-      <h1>Short links</h1>
-      <p class="muted">Changes can take about a minute to reach every location.</p>
-      ${notice ? `<p class="notice" role="status">${escapeHtml(notice)}</p>` : ""}
-      ${error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : ""}
-      <section class="card">
-        <h2>${editing ? `Edit /${escapeHtml(draft.key)}` : "New short link"}</h2>
-        <form method="post" action="${escapeHtml(page)}/save">
-          <input type="hidden" name="intent" value="${editing ? "update" : "create"}" />
-          <label for="key">Key</label>
-          <input id="key" name="key" value="${escapeHtml(draft.key)}" ${editing ? "readonly" : ""} placeholder="leave blank to generate" />
-          <label for="mode">Type</label>
-          <select id="mode" name="mode">
-            <option value="single" ${draft.mode === "single" ? "selected" : ""}>Single destination</option>
-            <option value="ab" ${draft.mode === "ab" ? "selected" : ""}>A/B split by weight</option>
-            <option value="rules" ${draft.mode === "rules" ? "selected" : ""}>IP rules with default</option>
-          </select>
-          <h2>Destinations (single and A/B)</h2>
-          ${variantRows}
-          <div class="buttons">
-            <button type="submit" class="secondary" formaction="${escapeHtml(page)}/row" name="add" value="variant">+ Add destination</button>
-          </div>
-          <h2>IP rules (first match wins)</h2>
-          ${ruleRows}
-          <div class="buttons">
-            <button type="submit" class="secondary" formaction="${escapeHtml(page)}/row" name="add" value="rule">+ Add IP rule</button>
-          </div>
-          <label for="fallback">Fallback (used when this link is disabled; for IP rules, also the default)</label>
-          <input id="fallback" name="fallback" type="url" value="${escapeHtml(draft.fallback)}" />
-          <div class="buttons"><button type="submit">Save link</button></div>
+async function pageHtml({ page, homePath, draft, editing, rows, nextCursor, notice, error }) {
+  const variantRows = draft.variants.map(
+    (variant, index) =>
+      html`<div class="${row}" data-modes="${index === 0 ? "single ab" : "ab"}">
+        <input name="url" type="url" placeholder="https://example.com/a" value="${variant.url}" />
+        <input
+          name="weight"
+          data-modes="ab"
+          type="number"
+          min="1"
+          placeholder="%"
+          value="${variant.weight}"
+        />
+      </div>`
+  );
+  const ruleRows = draft.rules.map(
+    (rule) =>
+      html`<div class="${row}">
+        <input name="cidr" placeholder="203.0.113.0/24 or 2001:db8::/32" value="${rule.cidr}" />
+        <input
+          name="rule_url"
+          type="url"
+          placeholder="https://example.com/vip"
+          value="${rule.url}"
+        />
+      </div>`
+  );
+  const tableRows = rows.map(({ key, value }) => {
+    const described = describeLink(value);
+    return html`<tr>
+      <td><a href="/${key}">/${key}</a></td>
+      <td>
+        ${described.label}<br /><span class="${described.enabled ? enabledText : disabledText}"
+          >${described.enabled ? "Enabled" : "Disabled"}</span
+        >
+      </td>
+      <td>${described.details}</td>
+      <td class="${actions}">
+        <a href="${page}?edit=${encodeURIComponent(key)}">Edit</a>
+        <form method="post" action="${page}/toggle">
+          <input type="hidden" name="key" value="${key}" />
+          <button type="submit" class="${secondary}">
+            ${described.enabled ? "Disable" : "Enable"}
+          </button>
         </form>
-      </section>
-      <h2>Existing links</h2>
-      <table>
-        <thead><tr><th>Key</th><th>Type</th><th>Destinations</th><th></th></tr></thead>
-        <tbody>${tableRows || '<tr><td colspan="4" class="muted">No links yet.</td></tr>'}</tbody>
-      </table>
-      ${nextCursor ? `<p><a href="${escapeHtml(page)}?cursor=${encodeURIComponent(nextCursor)}">Next page →</a></p>` : ""}
-    </main>
-  </body>
-</html>
-`;
+        <form method="post" action="${page}/delete">
+          <input type="hidden" name="key" value="${key}" />
+          <button type="submit" class="${danger}">Delete</button>
+        </form>
+      </td>
+    </tr>`;
+  });
+  return resolveCallback(
+    await html`<!doctype html>
+      <html lang="en">
+        <head>
+          <meta charset="utf-8" />
+          <meta name="viewport" content="width=device-width, initial-scale=1" />
+          <meta name="robots" content="noindex" />
+          <title>Short links</title>
+          ${Style()} ${pageStyles}
+        </head>
+        <body>
+          <main>
+            <p><a href="${homePath}">← Shorten URL</a></p>
+            <h1>Short links</h1>
+            <p class="${muted}">Changes can take about a minute to reach every location.</p>
+            ${notice ? html`<p class="${noticeBox}" role="status">${notice}</p>` : ""}
+            ${error ? html`<p class="${errorBox}" role="alert">${error}</p>` : ""}
+            <section class="${card}">
+              <h2>${editing ? `Edit /${draft.key}` : "New short link"}</h2>
+              <form class="${linkForm}" method="post" action="${page}/save">
+                <input type="hidden" name="intent" value="${editing ? "update" : "create"}" />
+                <label for="key">Key</label>
+                <input
+                  id="key"
+                  name="key"
+                  value="${draft.key}"
+                  ${editing ? "readonly" : ""}
+                  placeholder="leave blank to generate"
+                />
+                <label for="mode">Type</label>
+                <select id="mode" name="mode">
+                  <option value="single" ${draft.mode === "single" ? "selected" : ""}>
+                    Single destination
+                  </option>
+                  <option value="ab" ${draft.mode === "ab" ? "selected" : ""}>
+                    A/B split by weight
+                  </option>
+                  <option value="rules" ${draft.mode === "rules" ? "selected" : ""}>
+                    IP rules with default
+                  </option>
+                </select>
+                <section data-modes="single ab">
+                  <h2>Destination</h2>
+                  <p class="${muted}" data-modes="ab">
+                    Each destination gets a share of visitors in proportion to its weight. Weights
+                    do not need to add up to 100.
+                  </p>
+                  ${variantRows}
+                  <div class="${buttons}" data-modes="ab">
+                    <button
+                      type="submit"
+                      class="${secondary}"
+                      formaction="${page}/row"
+                      name="add"
+                      value="variant"
+                    >
+                      + Add destination
+                    </button>
+                  </div>
+                  <label for="fallback">Fallback (used when this link is disabled)</label>
+                  <input id="fallback" name="fallback" type="url" value="${draft.fallback}" />
+                </section>
+                <section data-modes="rules">
+                  <h2>IP rules (first match wins)</h2>
+                  ${ruleRows}
+                  <div class="${buttons}">
+                    <button
+                      type="submit"
+                      class="${secondary}"
+                      formaction="${page}/row"
+                      name="add"
+                      value="rule"
+                    >
+                      + Add IP rule
+                    </button>
+                  </div>
+                  <label for="ip_fallback"
+                    >Default for everyone else (also used when this link is disabled)</label
+                  >
+                  <input id="ip_fallback" name="ip_fallback" type="url" value="${draft.fallback}" />
+                </section>
+                <div class="${buttons}"><button type="submit">Save link</button></div>
+              </form>
+            </section>
+            <h2>Existing links</h2>
+            <table>
+              <thead>
+                <tr>
+                  <th>Key</th>
+                  <th>Type</th>
+                  <th>Destinations</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                ${
+                  tableRows.length
+                    ? tableRows
+                    : html`<tr>
+                        <td colspan="4" class="${muted}">No links yet.</td>
+                      </tr>`
+                }
+              </tbody>
+            </table>
+            ${nextCursor ? html`<p><a href="${page}?cursor=${encodeURIComponent(nextCursor)}">Next page →</a></p>` : ""}
+          </main>
+        </body>
+      </html> `,
+    HtmlEscapedCallbackPhase.Stringify,
+    false,
+    {}
+  );
 }
 
 async function renderPage(ctx, options = {}, status = 200) {
@@ -282,7 +510,7 @@ async function renderPage(ctx, options = {}, status = 200) {
     }
   }
   return new Response(
-    pageHtml({
+    await pageHtml({
       page,
       homePath,
       draft,
