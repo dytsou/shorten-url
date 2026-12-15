@@ -7,7 +7,6 @@ const flagship = flagshipAppId
       FLAGS: bindings.flagship({ id: flagshipAppId }),
       FLAGSHIP_APP_ID: bindings.text(flagshipAppId),
       CLOUDFLARE_ACCOUNT_ID: bindings.text(process.env.CLOUDFLARE_ACCOUNT_ID ?? ""),
-      FLAGSHIP_API_TOKEN: bindings.secret(),
     }
   : {};
 
@@ -35,6 +34,7 @@ export default defineConfig({
       PATTERN_SECRET: bindings.secret(),
       SPECIAL_REDIRECT_RULES: bindings.text(process.env.SPECIAL_REDIRECT_RULES ?? ""),
       ...flagship,
+      ...(process.env.FLAGSHIP_API_TOKEN ? { FLAGSHIP_API_TOKEN: bindings.secret() } : {}),
     },
   },
 });
