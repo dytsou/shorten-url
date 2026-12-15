@@ -1,6 +1,3 @@
-import { log, traceSpan } from '../../../shared/observability.ts'
-import { isUrlSafe } from '../../../shared/safety.ts'
-import type { Endpoints, WorkerSettings } from '../../../shared/types.ts'
 import {
   clientIp,
   matchIpRule,
@@ -10,7 +7,10 @@ import {
   splitBuckets,
   VISITOR_COOKIE,
   visitorCookie,
-} from '../../links/domain/index.ts'
+} from '../../../shared/link/index.ts'
+import { log, traceSpan } from '../../../shared/observability.ts'
+import { isUrlSafe } from '../../../shared/safety.ts'
+import type { Endpoints, WorkerSettings } from '../../../shared/types.ts'
 import type { RoutingSwitchesLike } from './types.ts'
 
 export type RedirectHandler = (

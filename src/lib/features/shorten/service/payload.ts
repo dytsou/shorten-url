@@ -1,6 +1,3 @@
-import type { Responses } from '../../../shared/responses.ts'
-import type { WorkerSettings } from '../../../shared/types.ts'
-import { isValidCustomSlug, isValidUrl } from '../../../shared/validate.ts'
 import {
   encodeLinkValue,
   encodeRulesValue,
@@ -9,7 +6,10 @@ import {
   validateFallback,
   validateIpRules,
   validateSplit,
-} from '../../links/domain/index.ts'
+} from '../../../shared/link/index.ts'
+import type { Responses } from '../../../shared/responses.ts'
+import type { WorkerSettings } from '../../../shared/types.ts'
+import { isValidCustomSlug, isValidUrl } from '../../../shared/validate.ts'
 import type { PayloadResult, ShortenBody, SlugResult } from './types.ts'
 
 export type PayloadValidator = (

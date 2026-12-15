@@ -1,5 +1,5 @@
 import { html } from 'hono/html'
-import { fallbackWeight, parseLinkValue } from '../domain/index.ts'
+import { fallbackWeight, parseLinkValue } from '../../../shared/link/index.ts'
 import { muted } from './styles/status.ts'
 import type { Html } from './styles/types.ts'
 

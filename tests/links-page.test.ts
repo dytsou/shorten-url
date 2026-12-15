@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { encodeSplitValue } from '../src/lib/features/links/domain/index.ts'
 import { handleLinksPage } from '../src/lib/features/links/handler/index.ts'
 import { sha512Hex } from '../src/lib/shared/crypto.ts'
+import { encodeSplitValue } from '../src/lib/shared/link/index.ts'
 import { createRuntimeConfig } from '../src/lib/shared/runtime-config.ts'
 import type { WorkerEnv } from '../src/lib/shared/types.ts'
 import { createLinksKv, type LinksKv } from './mocks/links-kv.ts'

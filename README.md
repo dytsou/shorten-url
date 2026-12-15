@@ -286,7 +286,7 @@ shorten-url/
 │   ├── app/                 # Router that dispatches requests to feature handlers
 │   ├── middleware/          # Cross-cutting authentication and fetch observability
 │   ├── features/            # One folder per feature: handler, service, view, domain
-│   ├── shared/              # Constants, crypto, config, responses, validation, logging
+│   ├── shared/              # Constants, crypto, config, responses, validation, link model, paths, logging
 │   └── worker.ts            # Worker entrypoint
 ├── frontend/               # React product UI, about-page template, and build configuration
 ├── docs/

@@ -1,4 +1,4 @@
-import { isValidUrl } from '../../../shared/validate.ts'
+import { isValidUrl } from '../validate.ts'
 import { MAX_WEIGHT } from './constants.ts'
 import { parseCidr } from './ip.ts'
 import type { LinkRule, LinkVariant, RowInput, Validation } from './types.ts'
