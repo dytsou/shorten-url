@@ -9,6 +9,7 @@
     "dev": "pnpm build && cf dev",
     "deploy": "pnpm build && node scripts/deploy-worker.js",
     "logs": "cf observability tail --worker shorten-url",
+    "flagship:create": "node scripts/create-flagship-app.js",
     "preview": "pnpm build && cf dev",
     "publish:npmjs": "pnpm publish --registry https://registry.npmjs.org",
     "publish:github": "pnpm publish --registry https://npm.pkg.github.com",
