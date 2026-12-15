@@ -1,3 +1,5 @@
+import { z } from 'zod'
+import { stripTrailingSlashes } from '../lib/path.ts'
 import type { DocumentRefLike, FrontendConfig, WindowRefLike } from './types.ts'
 
 export const DEFAULT_SHORTEN_PATH = '/'
@@ -26,44 +28,47 @@ export function readEnv(env: Record<string, unknown>, key: string): string {
   return typeof value === 'string' ? value.trim() : ''
 }
 
-export function normalizeOrigin(value: string, fallback: string): string {
-  if (!value) return fallback
-
+const WORKER_ORIGIN_CHECK = z.string().refine((value) => {
   try {
     const url = new URL(value)
-    if (
-      !['http:', 'https:'].includes(url.protocol) ||
-      url.username ||
-      url.password ||
-      url.pathname !== '/' ||
-      url.search ||
-      url.hash
-    ) {
-      return fallback
-    }
-    return url.origin
+    return (
+      ['http:', 'https:'].includes(url.protocol) &&
+      !url.username &&
+      !url.password &&
+      url.pathname === '/' &&
+      !url.search &&
+      !url.hash
+    )
   } catch {
-    return fallback
+    return false
   }
-}
+})
 
-export function stripTrailingSlashes(pathname: string): string {
-  let end = pathname.length
-  while (end > 0 && pathname[end - 1] === '/') end -= 1
-  return pathname.slice(0, end) || '/'
+const PATH_BASE = 'https://shorten-url.invalid'
+
+const PAGE_PATH_CHECK = z
+  .string()
+  .startsWith('/')
+  .refine((candidate) => {
+    try {
+      const url = new URL(candidate, PATH_BASE)
+      return !url.search && !url.hash
+    } catch {
+      return false
+    }
+  })
+
+export function normalizeOrigin(value: string, fallback: string): string {
+  if (!value) return fallback
+  return WORKER_ORIGIN_CHECK.safeParse(value).success
+    ? new URL(value).origin
+    : fallback
 }
 
 export function normalizePath(value: unknown, fallback = '/'): string {
   const candidate = String(value || '').trim()
-  if (!candidate?.startsWith('/')) return fallback
-
-  try {
-    const url = new URL(candidate, 'https://shorten-url.invalid')
-    if (url.search || url.hash) return fallback
-    return stripTrailingSlashes(url.pathname)
-  } catch {
-    return fallback
-  }
+  if (!PAGE_PATH_CHECK.safeParse(candidate).success) return fallback
+  return stripTrailingSlashes(new URL(candidate, PATH_BASE).pathname)
 }
 
 export function buildShortenPath(): string {

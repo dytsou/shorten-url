@@ -1,4 +1,5 @@
 import { type FormEvent, useState } from 'react'
+import { z } from 'zod'
 import { errorMessage, type FrontendConfig, shortenUrl } from '../api/index.ts'
 import { copyText } from '../lib/clipboard.ts'
 
@@ -7,6 +8,11 @@ interface RequestFailure {
   status?: number
   message?: string
 }
+
+const destinationInput = z
+  .string()
+  .trim()
+  .min(1, { error: 'Paste a destination URL first.' })
 
 export interface ShortenerController {
   longUrl: string
@@ -32,8 +38,9 @@ export function useShortener(config: FrontendConfig): ShortenerController {
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
     if (busy) return
-    if (!longUrl.trim()) {
-      setError('Paste a destination URL first.')
+    const destination = destinationInput.safeParse(longUrl)
+    if (!destination.success) {
+      setError(destination.error.issues[0]?.message ?? '')
       return
     }
 
