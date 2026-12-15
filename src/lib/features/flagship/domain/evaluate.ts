@@ -6,27 +6,38 @@ import type {
   Obj,
 } from './types.ts'
 
+type OperatorMatcher = (actual: unknown, expected: unknown) => boolean
+
+const OPERATOR_MATCHERS: ReadonlyMap<string, OperatorMatcher> = new Map<
+  string,
+  OperatorMatcher
+>([
+  ['equals', (actual, expected) => actual === expected],
+  ['not_equals', (actual, expected) => actual !== expected],
+  [
+    'contains',
+    (actual, expected) => (actual as string).includes(expected as string),
+  ],
+  [
+    'starts_with',
+    (actual, expected) => (actual as string).startsWith(expected as string),
+  ],
+  [
+    'ends_with',
+    (actual, expected) => (actual as string).endsWith(expected as string),
+  ],
+  ['in', (actual, expected) => (expected as unknown[]).includes(actual)],
+  ['not_in', (actual, expected) => !(expected as unknown[]).includes(actual)],
+])
+
 export function conditionMatches(
   condition: NormalizedCondition,
   context: Obj,
 ): boolean {
   const actual = context[condition.attribute]
   if (actual === undefined || actual === null) return false
-  const actualText = actual as string
-  if (condition.operator === 'equals') return actual === condition.value
-  if (condition.operator === 'not_equals') return actual !== condition.value
-  if (condition.operator === 'contains')
-    return actualText.includes(condition.value as string)
-  if (condition.operator === 'starts_with') {
-    return actualText.startsWith(condition.value as string)
-  }
-  if (condition.operator === 'ends_with')
-    return actualText.endsWith(condition.value as string)
-  if (condition.operator === 'in')
-    return (condition.value as unknown[]).includes(actual)
-  if (condition.operator === 'not_in')
-    return !(condition.value as unknown[]).includes(actual)
-  return false
+  const matcher = OPERATOR_MATCHERS.get(condition.operator)
+  return matcher ? matcher(actual, condition.value) : false
 }
 
 export function percentageBucket(targetingKey: string): number {
