@@ -27,7 +27,12 @@ function redirectResponse(destination, setCookie) {
   return new Response(null, { status: 302, headers });
 }
 
-export function createShortener({ worker, endpoints, kv }) {
+export function createShortener({
+  worker,
+  endpoints,
+  kv,
+  routingSwitches = { isOn: async () => true },
+}) {
   const responses = createResponses({ worker, endpoints });
   const kvStore = createKvStore({ worker, kv });
   const reservedSlugSet = new Set(worker.reserved_slugs.map((s) => s.toLowerCase()));
@@ -184,17 +189,28 @@ export function createShortener({ worker, endpoints, kv }) {
       let setCookie = null;
       let destination;
       if (link.type === "split") {
-        const buckets = splitBuckets(link.variants, link.fallback);
-        if (buckets.length === 0) return notFound();
-        const existingVisitor = readCookie(request, VISITOR_COOKIE);
-        const visitorId = existingVisitor ?? crypto.randomUUID();
-        if (!existingVisitor) setCookie = visitorCookie(visitorId);
-        destination = await pickVariant(buckets, key, visitorId);
+        if (!(await routingSwitches.isOn("ab"))) {
+          log("info", "redirect.switch_off", { key, kind: "ab" });
+          destination = link.fallback;
+        } else {
+          const buckets = splitBuckets(link.variants, link.fallback);
+          if (buckets.length === 0) return notFound();
+          const existingVisitor = readCookie(request, VISITOR_COOKIE);
+          const visitorId = existingVisitor ?? crypto.randomUUID();
+          if (!existingVisitor) setCookie = visitorCookie(visitorId);
+          destination = await pickVariant(buckets, key, visitorId);
+        }
       } else if (link.type === "rules") {
-        destination = matchIpRule(link.rules, link.fallback, clientIp(request));
+        if (!(await routingSwitches.isOn("ip"))) {
+          log("info", "redirect.switch_off", { key, kind: "ip" });
+          destination = link.fallback;
+        } else {
+          destination = matchIpRule(link.rules, link.fallback, clientIp(request));
+        }
       } else {
         destination = link.url;
       }
+      if (!destination) return notFound();
       destination = params ? destination + params : destination;
 
       if (worker.safe_browsing_api_key && !(await isUrlSafe(destination, worker, endpoints))) {

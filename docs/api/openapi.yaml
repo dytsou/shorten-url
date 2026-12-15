@@ -254,7 +254,7 @@ components:
         fallback:
           type: string
           format: uri
-          description: Required for `ab` while the enabled variants leave weight unused, and for `ip` as the default for visitors that match no enabled rule. Not used by `single`.
+          description: Required for `ab`, where it takes the weight the enabled variants leave unused and receives every visitor while the A/B test switch is off. Required for `ip` as the default for visitors that match no enabled rule. Not used by `single`.
         variants:
           type: array
           items:

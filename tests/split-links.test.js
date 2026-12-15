@@ -142,9 +142,9 @@ describe("validation", () => {
     expect(result.ok).toBe(true);
   });
 
-  it("requires a fallback only while weight is left over", () => {
+  it("always requires a fallback, even when the weights total 100", () => {
     expect(validateSplit([{ url: "https://a.example/", weight: "50" }], "").ok).toBe(false);
-    expect(validateSplit([{ url: "https://a.example/", weight: "100" }], "").ok).toBe(true);
+    expect(validateSplit([{ url: "https://a.example/", weight: "100" }], "").ok).toBe(false);
     expect(
       validateSplit([{ url: "https://a.example/", weight: "50" }], "https://b.example/")
     ).toEqual({

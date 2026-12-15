@@ -254,6 +254,18 @@ export function createFlagshipAdapter(
     return saveFlag(validated.value, { expectedUpdatedAt });
   }
 
+  async function upsertProviderFlag(key, body) {
+    try {
+      return await managementRequest(`/${encodeURIComponent(key)}`, {
+        method: "PUT",
+        body: JSON.stringify(body),
+      });
+    } catch (error) {
+      if (error?.status !== 404) throw error;
+      return managementRequest("", { method: "POST", body: JSON.stringify(body) });
+    }
+  }
+
   return {
     evaluate,
     listFlags,
@@ -261,6 +273,7 @@ export function createFlagshipAdapter(
     saveFlag,
     createFlag,
     publishFlag,
+    upsertProviderFlag,
     normalizeProviderFlag: fromProviderFlag,
   };
 }

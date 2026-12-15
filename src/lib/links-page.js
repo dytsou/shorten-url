@@ -522,7 +522,8 @@ async function pageHtml({ page, homePath, draft, editing, rows, nextCursor, noti
                   <p class="${muted}" data-modes="ab">
                     Weights are percentages of visitors. The fallback takes whatever the enabled
                     destinations do not. Turning a destination off gives its share to the fallback.
-                    Disabling the whole link returns 404.
+                    Switching the A/B test off on the Routing switches page sends every A/B link to
+                    its fallback. Disabling the whole link returns 404.
                   </p>
                   <div class="${columnHead}">
                     <span class="${grow}">Destination URL</span>
@@ -583,7 +584,10 @@ async function pageHtml({ page, homePath, draft, editing, rows, nextCursor, noti
                     </button>
                   </div>
                   <label for="ip_fallback">Everyone else</label>
-                  <p class="${muted}">Used when no enabled rule matches.</p>
+                  <p class="${muted}">
+                    Used when no enabled rule matches, and for every visitor while the IP routing
+                    switch is off.
+                  </p>
                   <input
                     id="ip_fallback"
                     class="${grow}"

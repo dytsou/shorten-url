@@ -11,6 +11,7 @@ import { handleLinksPage, linksPagePath } from "./links-page.js";
 import { fetchFrontendAsset, isFrontendAssetPath } from "./assets.js";
 import { createFlagRoutes } from "./flag-routes.js";
 import { createFlagshipAdapter } from "./flagship.js";
+import { createRoutingSwitches } from "./routing-switches.js";
 import { endpointsFromFrontend } from "./endpoints.js";
 import { createShortener } from "./shortener.js";
 import { createRuntimeConfig } from "./runtime-config.js";
@@ -136,6 +137,7 @@ export function createWorkerHandler({
       },
       endpoints,
       kv: env.LINKS,
+      routingSwitches: createRoutingSwitches({ env }),
     });
     const flagRoutes = createFlagRoutes({
       prefix: "/settings",

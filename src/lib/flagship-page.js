@@ -1,6 +1,12 @@
 import { createFlagshipAdapter } from "./flagship.js";
-import { SHORTENING_FLAG_KEY, fromProviderFlag, validateFlagDefinition } from "./feature-toggle.js";
 import { LOGIN_PATH, authorizeRequest } from "./auth.js";
+import { linksPagePath } from "./links-page.js";
+import {
+  ROUTING_SWITCHES,
+  SWITCH_KINDS,
+  switchIsForcedToFallback,
+  switchProviderFlag,
+} from "./routing-switches.js";
 
 export function flagshipPagePath(homePath = "/") {
   const base = String(homePath || "/").replace(/\/+$/, "");
@@ -8,9 +14,7 @@ export function flagshipPagePath(homePath = "/") {
 }
 
 const READ_GRANT = { method: "GET", path: "/settings/api/flags" };
-const CREATE_GRANT = { method: "POST", path: "/settings/api/flag" };
-const SAVE_GRANT = { method: "PUT", path: "/settings/api/flag/shorten-routing" };
-const PUBLISH_GRANT = { method: "POST", path: "/settings/api/flag/shorten-routing/publish" };
+const SWITCH_GRANT = { method: "POST", path: "/settings/api/routing-switch" };
 
 const PAGE_HEADERS = {
   "content-type": "text/html;charset=UTF-8",
@@ -26,17 +30,6 @@ function escapeHtml(value) {
     .replaceAll(">", "&gt;");
 }
 
-function emptyDefinition() {
-  return {
-    key: SHORTENING_FLAG_KEY,
-    description: "",
-    enabled: false,
-    defaultVariant: "control",
-    variants: [{ key: "control", value: { url: "" } }],
-    rules: [],
-  };
-}
-
 function messageFor(error) {
   return error instanceof Error && error.message ? error.message : "Flagship request failed";
 }
@@ -49,66 +42,75 @@ function redirect(location) {
   return new Response(null, { status: 303, headers: { Location: location } });
 }
 
-function pageHtml({ page, homePath, flag, draft, expectedUpdatedAt, notice, error, loadError }) {
-  const status = flag
-    ? `Live flag: ${flag.enabled ? "enabled" : "disabled"}. Last updated ${escapeHtml(flag.updatedAt || "unknown")}.`
-    : "No shorten-routing flag yet. Save a definition to create it.";
-  const canPublish = Boolean(flag && expectedUpdatedAt);
+function pageHtml({ page, linksPage, homePath, switches, notice, error, loadError }) {
+  const rows = switches
+    .map(({ kind, label, summary, forceFallback }) => {
+      const state = loadError
+        ? "Status unavailable until Flagship responds."
+        : forceFallback
+          ? "Off. Every link of this type sends visitors to its fallback."
+          : "On. Links route as configured.";
+      const stateClass = loadError ? "" : forceFallback ? "off" : "on";
+      return `<section class="switch">
+        <div>
+          <h2>${escapeHtml(label)}</h2>
+          <p class="muted">${escapeHtml(summary)}</p>
+          <p class="state ${stateClass}">${escapeHtml(state)}</p>
+        </div>
+        <form method="post" action="${escapeHtml(page)}/switch">
+          <input type="hidden" name="kind" value="${escapeHtml(kind)}" />
+          <input type="hidden" name="forceFallback" value="${forceFallback ? "false" : "true"}" />
+          <button type="submit" ${loadError ? "disabled" : ""}>${forceFallback ? "Switch on" : "Switch off"}</button>
+        </form>
+      </section>`;
+    })
+    .join("");
   return `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
-    <title>Flagship · shorten-routing</title>
+    <title>Routing switches</title>
     <style>
       :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
       body { margin: 0; background: #f6f6f4; color: #1c1c1a; }
-      main { max-width: 900px; margin: 0 auto; padding: 24px 16px 48px; }
+      main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
       a { color: inherit; }
       h1 { font-size: 1.5rem; margin: 0.5rem 0; }
-      p { line-height: 1.5; }
+      h2 { font-size: 1.1rem; margin: 0 0 4px; }
+      p { line-height: 1.5; margin: 4px 0; }
+      .muted { color: #6b6b65; }
       .notice { padding: 10px 12px; border-radius: 6px; background: #e4f1e6; }
       .error { padding: 10px 12px; border-radius: 6px; background: #f7dada; color: #7a1313; }
-      textarea { box-sizing: border-box; width: 100%; font: 13px ui-monospace, monospace; padding: 10px; border: 1px solid #8a8a84; border-radius: 6px; background: #fff; color: inherit; }
-      .actions { display: flex; gap: 12px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+      .switch { display: flex; gap: 16px; justify-content: space-between; align-items: center; flex-wrap: wrap; background: #fff; border: 1px solid #d4d4ce; border-radius: 8px; padding: 16px; margin-top: 12px; }
+      .switch form { margin: 0; }
+      .state { font-weight: 600; }
+      .on { color: #1d6b32; }
+      .off { color: #8a1c1c; }
       button { padding: 8px 14px; font: inherit; font-weight: 600; border: 0; border-radius: 6px; background: #1c1c1a; color: #f6f6f4; cursor: pointer; }
       button[disabled] { opacity: 0.45; cursor: not-allowed; }
-      form.publish { margin: 0; }
       @media (prefers-color-scheme: dark) {
         body { background: #161614; color: #ecece8; }
-        textarea { background: #1f1f1c; border-color: #6b6b65; }
+        .muted { color: #a4a49c; }
+        .switch { background: #1f1f1c; border-color: #6b6b65; }
         .notice { background: #1f3a25; }
         .error { background: #4a1d1d; color: #ffd6d6; }
+        .on { color: #7bd38f; }
+        .off { color: #ff9a9a; }
         button { background: #ecece8; color: #161614; }
       }
     </style>
   </head>
   <body>
     <main>
-      <p><a href="${escapeHtml(homePath)}">← Shorten URL</a></p>
-      <h1>Flagship · <code>shorten-routing</code></h1>
+      <p><a href="${escapeHtml(homePath)}">← Shorten URL</a> · <a href="${escapeHtml(linksPage)}">Short links</a></p>
+      <h1>Routing switches</h1>
+      <p class="muted">A switch changes routing for one kind of short link at a time. Switched off, every link of that type sends visitors to its fallback. A link you disable on the Short links page still returns 404.</p>
       ${notice ? `<p class="notice" role="status">${escapeHtml(notice)}</p>` : ""}
       ${error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : ""}
-      ${loadError ? `<p class="error" role="alert">${escapeHtml(loadError)}</p>` : `<p>${status}</p>`}
-      ${
-        loadError
-          ? ""
-          : `<form method="post" action="${escapeHtml(page)}/save">
-        <input type="hidden" name="expectedUpdatedAt" value="${escapeHtml(expectedUpdatedAt ?? "")}" />
-        <label for="definition"><strong>Definition (JSON)</strong></label>
-        <textarea id="definition" name="definition" rows="26" spellcheck="false">${escapeHtml(draft)}</textarea>
-        <div class="actions">
-          <button type="submit">${flag ? "Save draft" : "Create flag"}</button>
-        </div>
-      </form>
-      <form class="publish" method="post" action="${escapeHtml(page)}/publish">
-        <input type="hidden" name="expectedUpdatedAt" value="${escapeHtml(expectedUpdatedAt ?? "")}" />
-        <div class="actions">
-          <button type="submit" ${canPublish ? "" : "disabled"}>Publish</button>
-        </div>
-      </form>`
-      }
+      ${loadError ? `<p class="error" role="alert">${escapeHtml(loadError)}</p>` : ""}
+      ${rows}
     </main>
   </body>
 </html>
@@ -116,35 +118,26 @@ function pageHtml({ page, homePath, flag, draft, expectedUpdatedAt, notice, erro
 }
 
 async function renderPage(ctx, options = {}, status = 200) {
-  let flag = null;
+  let providerFlags = [];
   let loadError = "";
   try {
     const flags = await ctx.adapter.listFlags();
-    const providerFlag =
-      (Array.isArray(flags) ? flags : [flags]).find((item) => item?.key === SHORTENING_FLAG_KEY) ??
-      null;
-    if (providerFlag) {
-      const definition = fromProviderFlag(providerFlag);
-      flag = {
-        definition,
-        enabled: Boolean(definition?.enabled),
-        updatedAt: providerFlag.updated_at ?? "",
-      };
-    }
+    providerFlags = Array.isArray(flags) ? flags : [];
   } catch (error) {
     loadError = messageFor(error);
   }
-  const draft =
-    options.draft ??
-    (flag ? JSON.stringify(flag.definition, null, 2) : JSON.stringify(emptyDefinition(), null, 2));
-  const expectedUpdatedAt = options.expectedUpdatedAt ?? flag?.updatedAt ?? "";
+  const switches = SWITCH_KINDS.map((kind) => ({
+    kind,
+    label: ROUTING_SWITCHES[kind].label,
+    summary: ROUTING_SWITCHES[kind].summary,
+    forceFallback: switchIsForcedToFallback(providerFlags, kind),
+  }));
   return new Response(
     pageHtml({
       page: ctx.page,
+      linksPage: linksPagePath(ctx.homePath),
       homePath: ctx.homePath,
-      flag,
-      draft,
-      expectedUpdatedAt,
+      switches,
       notice: options.notice ?? "",
       error: options.error ?? "",
       loadError,
@@ -173,61 +166,28 @@ export async function handleFlagshipPage(
   }
 
   if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
+  if (path !== `${page}/switch`) return new Response("Not found", { status: 404 });
+
+  const auth = await authorizeRequest(request, env, SWITCH_GRANT);
+  if (!auth.ok) return new Response(auth.message, { status: auth.status });
 
   const form = await request.formData();
-  const expectedUpdatedAt = String(form.get("expectedUpdatedAt") ?? "");
-
-  if (path === `${page}/save`) {
-    const auth = await authorizeRequest(
-      request,
-      env,
-      expectedUpdatedAt ? SAVE_GRANT : CREATE_GRANT
+  const kind = String(form.get("kind") ?? "");
+  if (!Object.hasOwn(ROUTING_SWITCHES, kind)) {
+    return renderPage(ctx, { error: "Unknown routing switch." }, 400);
+  }
+  const forceFallback = String(form.get("forceFallback")) === "true";
+  try {
+    await adapter.upsertProviderFlag(
+      ROUTING_SWITCHES[kind].key,
+      switchProviderFlag(kind, forceFallback)
     );
-    if (!auth.ok) return new Response(auth.message, { status: auth.status });
-
-    const draft = String(form.get("definition") ?? "");
-    let parsed;
-    try {
-      parsed = JSON.parse(draft);
-    } catch {
-      return renderPage(
-        ctx,
-        { draft, expectedUpdatedAt, error: "The definition is not valid JSON." },
-        400
-      );
-    }
-    const validated = validateFlagDefinition(parsed);
-    if (!validated.ok) {
-      return renderPage(ctx, { draft, expectedUpdatedAt, error: validated.errors.join("; ") }, 400);
-    }
-    try {
-      if (expectedUpdatedAt) await adapter.saveFlag(validated.value, { expectedUpdatedAt });
-      else await adapter.createFlag(validated.value);
-    } catch (error) {
-      return renderPage(
-        ctx,
-        { draft, expectedUpdatedAt, error: messageFor(error) },
-        statusFor(error)
-      );
-    }
-    return redirect(`${page}?notice=${encodeURIComponent("Draft saved.")}`);
+  } catch (error) {
+    return renderPage(ctx, { error: messageFor(error) }, statusFor(error));
   }
-
-  if (path === `${page}/publish`) {
-    const auth = await authorizeRequest(request, env, PUBLISH_GRANT);
-    if (!auth.ok) return new Response(auth.message, { status: auth.status });
-    if (!expectedUpdatedAt) {
-      return renderPage(ctx, { error: "Load the flag before publishing." }, 400);
-    }
-    try {
-      const definition = fromProviderFlag(await adapter.getFlag(SHORTENING_FLAG_KEY));
-      if (!definition) throw new Error("The saved Flagship definition is invalid");
-      await adapter.publishFlag(definition, expectedUpdatedAt);
-    } catch (error) {
-      return renderPage(ctx, { expectedUpdatedAt, error: messageFor(error) }, statusFor(error));
-    }
-    return redirect(`${page}?notice=${encodeURIComponent("Published.")}`);
-  }
-
-  return new Response("Not found", { status: 404 });
+  const label = ROUTING_SWITCHES[kind].label;
+  const notice = forceFallback
+    ? `${label} switched off. Their links now send visitors to their fallback.`
+    : `${label} switched on.`;
+  return redirect(`${page}?notice=${encodeURIComponent(notice)}`);
 }

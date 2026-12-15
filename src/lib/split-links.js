@@ -144,9 +144,9 @@ export function validateSplit(rows, fallbackValue) {
   const checked = validateVariants(rows);
   const fallback = validateFallback(fallbackValue);
   const errors = [...(checked.ok ? [] : checked.errors), ...(fallback.ok ? [] : fallback.errors)];
-  if (checked.ok && fallback.ok && !fallback.fallback && fallbackWeight(checked.variants) > 0) {
+  if (checked.ok && fallback.ok && !fallback.fallback) {
     errors.push(
-      "A/B links need a fallback destination. It takes the weight the enabled destinations do not use."
+      "A/B links need a fallback destination. It takes the weight the enabled destinations leave unused, and every visitor while the A/B test switch is off."
     );
   }
   return errors.length

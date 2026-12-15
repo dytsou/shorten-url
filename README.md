@@ -99,10 +99,12 @@ The Worker returns short URLs using the request's origin, so configure its publi
 `POST /` can create three kinds of short links:
 
 - **Single** (`mode: "single"`, the default): `url` is the destination. It has no fallback.
-- **A/B split** (`mode: "ab"`): `variants` is a list of `{url, weight, enabled}` objects. Weights are whole numbers from 1 to 100, and the enabled variants must add up to 100 or less. A visitor keeps the same destination through a `shorten_url_visitor` cookie. The `fallback` URL takes the weight the enabled variants leave unused, so it is required while they add up to less than 100. A variant with `enabled: false` gets no traffic, and its share goes to the fallback.
-- **IP rules** (`mode: "ip"`): `rules` is a list of `{cidr, url, enabled}` objects, IPv4 or IPv6, checked in order. The first enabled match wins. Visitors that match no rule go to `fallback` (or `url`), which is required.
+- **A/B split** (`mode: "ab"`): `variants` is a list of `{url, weight, enabled}` objects. Weights are whole numbers from 1 to 100, and the enabled variants must add up to 100 or less. A visitor keeps the same destination through a `shorten_url_visitor` cookie. The `fallback` URL is required. It takes the weight the enabled variants leave unused, and every visitor while the A/B test switch is off. A variant with `enabled: false` gets no traffic, and its share goes to the fallback.
+- **IP rules** (`mode: "ip"`): `rules` is a list of `{cidr, url, enabled}` objects, IPv4 or IPv6, checked in order. The first enabled match wins. Visitors that match no rule go to `fallback` (or `url`), which is required. It also receives every visitor while the IP routing switch is off.
 
 Set `enabled: false` to switch off a whole link. A disabled link of any kind returns 404. `enabled` on a variant or rule defaults to `true`.
+
+The A/B test and IP routing switches on the Flagship page (`/shorten/flagship`) work differently. Switching one off sends every link of that type to its fallback, and single links are not affected. See [docs/flagship.md](docs/flagship.md).
 
 Sign in and open `/shorten/links` to create, edit, enable, disable, or delete links without the API. Changes can take about a minute to reach every location.
 

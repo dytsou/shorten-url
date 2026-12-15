@@ -4,212 +4,143 @@ import { FlagshipManagementError } from "../src/lib/flagship.js";
 import { createAuthEnv, mintToken } from "./mocks/pattern-tokens.js";
 
 const ORIGIN = "https://short.example";
-const providerFlag = {
-  key: "shorten-routing",
-  type: "json",
-  default_variation: "control",
-  variations: { control: { url: "https://short.example/control" } },
-  rules: [],
-  updated_at: "2026-12-01T00:00:00.000Z",
-};
-const definition = {
-  key: "shorten-routing",
-  enabled: true,
-  defaultVariant: "control",
-  variants: [{ key: "control", value: { url: "https://short.example/control" } }],
-  rules: [],
-};
 
 function adapter(overrides = {}) {
   return {
-    listFlags: vi.fn().mockResolvedValue([providerFlag]),
-    getFlag: vi.fn().mockResolvedValue(providerFlag),
-    saveFlag: vi.fn().mockResolvedValue(providerFlag),
-    createFlag: vi.fn().mockResolvedValue(providerFlag),
-    publishFlag: vi.fn().mockResolvedValue(providerFlag),
+    listFlags: vi.fn().mockResolvedValue([]),
+    upsertProviderFlag: vi.fn().mockResolvedValue({}),
     ...overrides,
   };
 }
 
-function sessionHeaders(token, extra = {}) {
-  return { cookie: `shorten_url_pat=${token}`, origin: ORIGIN, ...extra };
+async function session() {
+  const env = createAuthEnv();
+  const token = await mintToken(env, "member");
+  return { env, cookie: `shorten_url_pat=${token}` };
 }
 
-function post(path, token, fields, origin = ORIGIN) {
-  return new Request(`${ORIGIN}${path}`, {
+function switchRequest(cookie, fields, origin = ORIGIN) {
+  return new Request(`${ORIGIN}/shorten/flagship/switch`, {
     method: "POST",
-    headers: sessionHeaders(token, { origin, "content-type": "application/x-www-form-urlencoded" }),
+    headers: { cookie, origin, "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams(fields).toString(),
   });
 }
 
-describe("server-rendered Flagship page", () => {
+describe("routing switch page", () => {
   it("sends a visitor without a session to the token page", async () => {
-    const response = await handleFlagshipPage(
-      new Request(`${ORIGIN}/shorten/flagship`),
-      createAuthEnv(),
-      {
-        adapter: adapter(),
-        homePath: "/shorten",
-      }
-    );
+    const { env } = await session();
+    const response = await handleFlagshipPage(new Request(`${ORIGIN}/shorten/flagship`), env, {
+      adapter: adapter(),
+      homePath: "/shorten",
+    });
     expect(response.status).toBe(303);
     expect(response.headers.get("location")).toBe("/auth?next=%2Fshorten%2Fflagship");
   });
 
-  it("renders the live definition and its version for a member session", async () => {
-    const env = createAuthEnv();
-    const token = await mintToken(env, "member");
+  it("shows both switches on and no JSON editor when no switch flags exist", async () => {
+    const { env, cookie } = await session();
     const response = await handleFlagshipPage(
-      new Request(`${ORIGIN}/shorten/flagship`, { headers: sessionHeaders(token) }),
+      new Request(`${ORIGIN}/shorten/flagship`, { headers: { cookie } }),
       env,
       { adapter: adapter(), homePath: "/shorten" }
     );
     const html = await response.text();
     expect(response.status).toBe(200);
-    expect(html).toContain('action="/shorten/flagship/save"');
-    expect(html).toContain('action="/shorten/flagship/publish"');
-    expect(html).toContain('name="expectedUpdatedAt" value="2026-12-01T00:00:00.000Z"');
-    expect(html).toContain("https://short.example/control");
+    expect(html).toContain("A/B test links");
+    expect(html).toContain("IP routing links");
+    expect(html.match(/On\. Links route as configured\./g)).toHaveLength(2);
+    expect(html).toContain("Switch off");
+    expect(html).not.toContain("textarea");
+    expect(html).not.toContain("Definition (JSON)");
   });
 
-  it("rejects a draft that is not valid JSON without calling Flagship", async () => {
-    const env = createAuthEnv();
-    const token = await mintToken(env, "member");
-    const flagship = adapter();
-    const response = await handleFlagshipPage(
-      post("/shorten/flagship/save", token, {
-        expectedUpdatedAt: providerFlag.updated_at,
-        definition: "{nope",
-      }),
-      env,
-      { adapter: flagship, homePath: "/shorten" }
-    );
-    expect(response.status).toBe(400);
-    expect(await response.text()).toContain("not valid JSON");
-    expect(flagship.saveFlag).not.toHaveBeenCalled();
-  });
-
-  it("saves a valid draft with the version it was loaded from", async () => {
-    const env = createAuthEnv();
-    const token = await mintToken(env, "member");
-    const flagship = adapter();
-    const response = await handleFlagshipPage(
-      post("/shorten/flagship/save", token, {
-        expectedUpdatedAt: providerFlag.updated_at,
-        definition: JSON.stringify(definition),
-      }),
-      env,
-      { adapter: flagship, homePath: "/shorten" }
-    );
-    expect(response.status).toBe(303);
-    expect(response.headers.get("location")).toMatch(/^\/shorten\/flagship\?notice=/);
-    expect(flagship.saveFlag).toHaveBeenCalledWith(
-      expect.objectContaining({ key: "shorten-routing" }),
-      {
-        expectedUpdatedAt: providerFlag.updated_at,
-      }
-    );
-  });
-
-  it("creates the flag when none exists yet", async () => {
-    const env = createAuthEnv();
-    const token = await mintToken(env, "member");
-    const flagship = adapter();
-    await handleFlagshipPage(
-      post("/shorten/flagship/save", token, {
-        expectedUpdatedAt: "",
-        definition: JSON.stringify(definition),
-      }),
-      env,
-      { adapter: flagship, homePath: "/shorten" }
-    );
-    expect(flagship.createFlag).toHaveBeenCalledTimes(1);
-    expect(flagship.saveFlag).not.toHaveBeenCalled();
-  });
-
-  it("shows a conflict from Flagship without losing the draft", async () => {
-    const env = createAuthEnv();
-    const token = await mintToken(env, "member");
+  it("shows a switch as off when its Flagship flag is enabled", async () => {
+    const { env, cookie } = await session();
     const flagship = adapter({
-      saveFlag: vi
-        .fn()
-        .mockRejectedValue(
-          new FlagshipManagementError("Flag definition changed; reload before saving", 409)
-        ),
+      listFlags: vi.fn().mockResolvedValue([{ key: "shorten-ab-fallback", enabled: true }]),
     });
-    const response = await handleFlagshipPage(
-      post("/shorten/flagship/save", token, {
-        expectedUpdatedAt: "old",
-        definition: JSON.stringify(definition),
-      }),
-      env,
-      { adapter: flagship, homePath: "/shorten" }
-    );
-    const html = await response.text();
-    expect(response.status).toBe(409);
-    expect(html).toContain("Flag definition changed; reload before saving");
-    expect(html).toContain("shorten-routing");
+    const html = await (
+      await handleFlagshipPage(
+        new Request(`${ORIGIN}/shorten/flagship`, { headers: { cookie } }),
+        env,
+        { adapter: flagship, homePath: "/shorten" }
+      )
+    ).text();
+    expect(html).toContain("Off. Every link of this type sends visitors to its fallback.");
+    expect(html).toContain("Switch on");
   });
 
-  it("refuses publish without a loaded version", async () => {
-    const env = createAuthEnv();
-    const token = await mintToken(env, "member");
+  it("switches A/B test links off by enabling their fallback flag", async () => {
+    const { env, cookie } = await session();
     const flagship = adapter();
     const response = await handleFlagshipPage(
-      post("/shorten/flagship/publish", token, { expectedUpdatedAt: "" }),
-      env,
-      {
-        adapter: flagship,
-        homePath: "/shorten",
-      }
-    );
-    expect(response.status).toBe(400);
-    expect(flagship.publishFlag).not.toHaveBeenCalled();
-  });
-
-  it("publishes the saved definition against the loaded version", async () => {
-    const env = createAuthEnv();
-    const token = await mintToken(env, "member");
-    const flagship = adapter();
-    const response = await handleFlagshipPage(
-      post("/shorten/flagship/publish", token, { expectedUpdatedAt: providerFlag.updated_at }),
+      switchRequest(cookie, { kind: "ab", forceFallback: "true" }),
       env,
       { adapter: flagship, homePath: "/shorten" }
     );
     expect(response.status).toBe(303);
-    expect(flagship.publishFlag).toHaveBeenCalledWith(
-      expect.objectContaining({ key: "shorten-routing" }),
-      providerFlag.updated_at
+    expect(decodeURIComponent(response.headers.get("location"))).toContain("switched off");
+    expect(flagship.upsertProviderFlag).toHaveBeenCalledWith(
+      "shorten-ab-fallback",
+      expect.objectContaining({ key: "shorten-ab-fallback", enabled: true })
     );
   });
 
-  it("refuses a cross-origin save even with a valid session", async () => {
-    const env = createAuthEnv();
-    const token = await mintToken(env, "member");
+  it("switches IP routing links back on by disabling their fallback flag", async () => {
+    const { env, cookie } = await session();
     const flagship = adapter();
     const response = await handleFlagshipPage(
-      post(
-        "/shorten/flagship/save",
-        token,
-        { expectedUpdatedAt: providerFlag.updated_at, definition: JSON.stringify(definition) },
-        "https://attacker.example"
-      ),
+      switchRequest(cookie, { kind: "ip", forceFallback: "false" }),
+      env,
+      { adapter: flagship, homePath: "/shorten" }
+    );
+    expect(response.status).toBe(303);
+    expect(decodeURIComponent(response.headers.get("location"))).toContain("switched on");
+    expect(flagship.upsertProviderFlag).toHaveBeenCalledWith(
+      "shorten-ip-fallback",
+      expect.objectContaining({ key: "shorten-ip-fallback", enabled: false })
+    );
+  });
+
+  it("rejects an unknown switch without touching Flagship", async () => {
+    const { env, cookie } = await session();
+    const flagship = adapter();
+    const response = await handleFlagshipPage(
+      switchRequest(cookie, { kind: "geo", forceFallback: "true" }),
+      env,
+      { adapter: flagship, homePath: "/shorten" }
+    );
+    expect(response.status).toBe(400);
+    expect(flagship.upsertProviderFlag).not.toHaveBeenCalled();
+  });
+
+  it("refuses a cross-origin switch even with a valid session", async () => {
+    const { env, cookie } = await session();
+    const flagship = adapter();
+    const response = await handleFlagshipPage(
+      switchRequest(cookie, { kind: "ab", forceFallback: "true" }, "https://attacker.example"),
       env,
       { adapter: flagship, homePath: "/shorten" }
     );
     expect(response.status).toBe(403);
-    expect(flagship.saveFlag).not.toHaveBeenCalled();
+    expect(flagship.upsertProviderFlag).not.toHaveBeenCalled();
   });
-  it("serves the page at /flagship when the app is at the root", async () => {
-    const env = createAuthEnv();
-    const token = await mintToken(env, "member");
-    const response = await handleFlagshipPage(
-      new Request(`${ORIGIN}/flagship`, { headers: sessionHeaders(token) }),
-      env,
-      { adapter: adapter(), homePath: "/" }
-    );
-    expect(response.status).toBe(200);
-    expect(await response.text()).toContain('action="/flagship/save"');
+
+  it("disables the switches and shows the error when Flagship cannot be reached", async () => {
+    const { env, cookie } = await session();
+    const flagship = adapter({
+      listFlags: vi.fn().mockRejectedValue(new FlagshipManagementError("Flagship is down", 502)),
+    });
+    const html = await (
+      await handleFlagshipPage(
+        new Request(`${ORIGIN}/shorten/flagship`, { headers: { cookie } }),
+        env,
+        { adapter: flagship, homePath: "/shorten" }
+      )
+    ).text();
+    expect(html).toContain("Flagship is down");
+    expect(html).toContain("disabled");
+    expect(html).not.toContain("Off. Every link");
   });
 });
