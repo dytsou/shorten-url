@@ -162,6 +162,27 @@ const weightCol = css`
   width: 7rem;
 `;
 
+const readonlyWeight = css`
+  box-sizing: border-box;
+  flex: 0 0 7rem;
+  width: 7rem;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  padding: 8px;
+  border: 1px solid #8a8a84;
+  border-radius: 6px;
+  background: #ecece8;
+  color: #6b6b65;
+  user-select: none;
+  @media (prefers-color-scheme: dark) {
+    background: #2a2a27;
+    border-color: #6b6b65;
+    color: #a4a49c;
+  }
+`;
+
 const offCol = css`
   flex: 0 0 3.5rem;
   width: 3.5rem;
@@ -553,7 +574,9 @@ async function pageHtml({ page, homePath, draft, editing, rows, nextCursor, noti
                         placeholder="https://example.com/fallback"
                         value="${draft.fallback}"
                       />
-                      <span class="${weightCol}"
+                      <span
+                        class="${readonlyWeight}"
+                        title="Set by the other destinations; not editable"
                         ><output id="fallback-weight">${remaining}</output>%</span
                       >
                     </div>
