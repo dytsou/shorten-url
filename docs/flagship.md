@@ -61,6 +61,6 @@ When the built `frontend/` app is deployed to GitHub Pages or another static
 host, set its `shorten-url-worker-origin` meta tag to the public Worker origin.
 The frontend tabs and settings API requests use that origin. Leave the tag
 empty when the Worker serves the page so the current origin remains the
-fallback. The origin is public and must also match `frontend.workerOrigin` in
-the local config example; do not put any Flagship API token or PATTERN_SECRET in
+fallback. The origin is public and must also match `WORKER_ORIGIN` in
+`.env` when it is set; do not put any Flagship API token or PATTERN_SECRET in
 the HTML or frontend config.

@@ -21,11 +21,6 @@ export interface DeploymentConfig extends ConfigOverrides {
 const config: DeploymentConfig = {
   // Frontend Configuration
   frontend: {
-    // Cloudflare Pages URL used for the public docs homepage and /api reference.
-    url: 'https://shorten-url-13j.pages.dev/',
-    pagesBase: 'https://shorten-url-13j.pages.dev/',
-    // Production serves the product UI here; the API stays at POST /.
-
     // Domain displayed in the custom slug input prefix
     // If null, will use the current domain automatically
     // Example: "short.ly" or "yourdomain.com"
