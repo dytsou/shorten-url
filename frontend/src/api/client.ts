@@ -7,6 +7,8 @@ import type {
   WorkerErrorBody,
 } from './types.ts'
 
+const RAW_BODY_PREVIEW_LENGTH = 240
+
 export class WorkerApiError extends Error {
   readonly status: number
   readonly body: unknown
@@ -19,36 +21,49 @@ export class WorkerApiError extends Error {
   }
 }
 
+function bodyMessage(record: WorkerErrorBody): string {
+  const field =
+    typeof record.message === 'string' ? record.message : record.error
+  return typeof field === 'string' ? field.trim() : ''
+}
+
 export function errorMessage(
   body: unknown,
   status?: number,
   fallback = 'The request could not be completed',
 ): string {
-  const record = (body ?? {}) as WorkerErrorBody
-  let message = ''
-  if (typeof record.message === 'string') {
-    message = record.message.trim()
-  } else if (typeof record.error === 'string') {
-    message = record.error.trim()
-  }
+  const message = bodyMessage((body ?? {}) as WorkerErrorBody)
   if (message) return message
   return status ? `${fallback} (${status})` : fallback
+}
+
+function parseRawBody(raw: string): unknown {
+  if (!raw) return {}
+  try {
+    return JSON.parse(raw)
+  } catch {
+    return { message: raw.slice(0, RAW_BODY_PREVIEW_LENGTH) }
+  }
 }
 
 export async function readResponseBody(
   response: FetchResponseLike,
 ): Promise<unknown> {
   if (typeof response.text === 'function') {
-    const raw = await response.text()
-    if (!raw) return {}
-    try {
-      return JSON.parse(raw)
-    } catch {
-      return { message: raw.slice(0, 240) }
-    }
+    return parseRawBody(await response.text())
   }
   if (typeof response.json === 'function') return response.json()
   return {}
+}
+
+function jsonRequestInit(method: string, body: unknown): RequestInit {
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  return {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  }
 }
 
 export async function requestJson(
@@ -61,14 +76,7 @@ export async function requestJson(
 ): Promise<unknown> {
   if (typeof fetchImpl !== 'function') throw new Error('Fetch is not available')
 
-  const headers: Record<string, string> = { Accept: 'application/json' }
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
-
-  const response = await fetchImpl(url, {
-    method,
-    headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
-  })
+  const response = await fetchImpl(url, jsonRequestInit(method, body))
   const responseBody = await readResponseBody(response)
   if (!response.ok) {
     throw new WorkerApiError(
@@ -80,19 +88,15 @@ export async function requestJson(
   return responseBody
 }
 
-export async function shortenUrl(
-  { url, customSlug }: ShortenInput,
-  config: Pick<FrontendConfig, 'workerOrigin' | 'shortenApiPath'>,
-  fetchImpl: FetchLike = globalThis.fetch as unknown as FetchLike,
-): Promise<string> {
-  const payload: { url: string; custom_slug?: string } = { url: url.trim() }
-  if (customSlug?.trim()) payload.custom_slug = customSlug.trim()
+function shortenPayload(
+  url: string,
+  customSlug?: string | null,
+): { url: string; custom_slug?: string } {
+  const slug = customSlug?.trim()
+  return slug ? { url: url.trim(), custom_slug: slug } : { url: url.trim() }
+}
 
-  const result = (await requestJson(workerUrl(config.shortenApiPath, config), {
-    fetchImpl,
-    method: 'POST',
-    body: payload,
-  })) as { short_url?: unknown } | null
+function shortUrlFrom(result: { short_url?: unknown } | null): string {
   if (typeof result?.short_url !== 'string' || !result.short_url) {
     throw new WorkerApiError(
       'The Worker returned an invalid short URL',
@@ -101,4 +105,17 @@ export async function shortenUrl(
     )
   }
   return result.short_url
+}
+
+export async function shortenUrl(
+  { url, customSlug }: ShortenInput,
+  config: Pick<FrontendConfig, 'workerOrigin' | 'shortenApiPath'>,
+  fetchImpl: FetchLike = globalThis.fetch as unknown as FetchLike,
+): Promise<string> {
+  const result = (await requestJson(workerUrl(config.shortenApiPath, config), {
+    fetchImpl,
+    method: 'POST',
+    body: shortenPayload(url, customSlug),
+  })) as { short_url?: unknown } | null
+  return shortUrlFrom(result)
 }
