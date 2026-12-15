@@ -1,3 +1,4 @@
+import { HTTP_PROTOCOLS } from './constants.ts'
 import type { Endpoints, FrontendSettings } from './types.ts'
 
 function httpUrl(value: unknown): string | null {
@@ -5,11 +6,7 @@ function httpUrl(value: unknown): string | null {
 
   try {
     const url = new URL(value)
-    if (
-      !['http:', 'https:'].includes(url.protocol) ||
-      url.username ||
-      url.password
-    ) {
+    if (!HTTP_PROTOCOLS.has(url.protocol) || url.username || url.password) {
       return null
     }
     return url.href

@@ -32,12 +32,12 @@ export function toProviderFlag(definition: unknown): Obj | ValidationFailure {
   }
 }
 
+const ROLLOUT_FIELDS: ReadonlySet<string> = new Set(['percentage', 'attribute'])
+
 const providerRollout = z.custom<Obj>(
   (rollout) =>
     isObject(rollout) &&
-    Object.keys(rollout).every((field) =>
-      ['percentage', 'attribute'].includes(field),
-    ) &&
+    Object.keys(rollout).every((field) => ROLLOUT_FIELDS.has(field)) &&
     typeof rollout.percentage === 'number' &&
     (rollout.attribute === undefined || rollout.attribute === 'targetingKey'),
 )

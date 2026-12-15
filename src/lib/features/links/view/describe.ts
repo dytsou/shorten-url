@@ -24,8 +24,9 @@ export function describeLink(value: string): {
         ? html`${variant.url} <span class="${muted}">${variant.weight}%</span>`
         : html`<span class="${muted}">${variant.url} ${variant.weight}% off</span>`,
     )
+    const restLabel = rest > 0 ? `${rest}% rest` : 'unused'
     lines.push(
-      html`${link.fallback} <span class="${muted}">${rest > 0 ? `${rest}% rest` : 'unused'}</span>`,
+      html`${link.fallback} <span class="${muted}">${restLabel}</span>`,
     )
   } else {
     label = 'IP rules'

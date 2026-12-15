@@ -27,9 +27,13 @@ function parseArgs(argv: string[]): CliOptions {
     const arg = argv[index]
     if (arg === '--') continue
     if (arg === '--dry-run') options.dryRun = true
-    else if (arg === '--name') options.name = argv[++index] ?? ''
-    else if (arg === '--env-file') options.envFile = argv[++index] ?? ''
-    else throw new Error(`Unknown argument: ${arg}`)
+    else if (arg === '--name') {
+      index += 1
+      options.name = argv[index] ?? ''
+    } else if (arg === '--env-file') {
+      index += 1
+      options.envFile = argv[index] ?? ''
+    } else throw new Error(`Unknown argument: ${arg}`)
   }
   if (!NAME_PATTERN.test(options.name)) {
     throw new Error(

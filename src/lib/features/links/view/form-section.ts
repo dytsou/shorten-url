@@ -31,8 +31,9 @@ export function linkFormSection({
   ruleRowItems,
   remaining,
 }: FormSectionInput): Html {
+  const heading = editing ? `Edit /${draft.key}` : 'New short link'
   return html`<section class="${card}">
-    <h2>${editing ? `Edit /${draft.key}` : 'New short link'}</h2>
+    <h2>${heading}</h2>
     <form
       id="link-form"
       class="${linkForm}"

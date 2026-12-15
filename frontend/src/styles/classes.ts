@@ -3,5 +3,5 @@ export interface ClassToken {
 }
 
 export function joinClasses(...tokens: ClassToken[]): string {
-  return tokens.map((token) => String(token)).join(' ')
+  return tokens.map(String).join(' ')
 }

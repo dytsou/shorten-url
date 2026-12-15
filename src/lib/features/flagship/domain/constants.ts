@@ -1,5 +1,5 @@
 export const SHORTENING_FLAG_KEY: string = 'shorten-routing'
-export const KEY_PATTERN: RegExp = /^[A-Za-z0-9_-]{1,64}$/
+export const KEY_PATTERN: RegExp = /^[\w-]{1,64}$/
 export const MAX_DEFINITION_BYTES: number = 100 * 1024
 export const DEFINITION_FIELDS: ReadonlySet<string> = new Set([
   'key',

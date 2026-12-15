@@ -79,14 +79,24 @@ function headerToken(request: Request): string | undefined {
   return match?.[1]
 }
 
+function fallbackDenialMessage(status: number): string {
+  switch (status) {
+    case 401:
+      return 'A valid access token is required'
+    case 403:
+      return 'This access token cannot use this endpoint'
+    default:
+      return 'Authentication is not configured'
+  }
+}
+
 function denied(status: number, reason: string, message?: string): AuthResult {
-  const fallback =
-    status === 401
-      ? 'A valid access token is required'
-      : status === 403
-        ? 'This access token cannot use this endpoint'
-        : 'Authentication is not configured'
-  return { ok: false, status, message: message ?? fallback, reason }
+  return {
+    ok: false,
+    status,
+    message: message ?? fallbackDenialMessage(status),
+    reason,
+  }
 }
 
 export async function rejectUnauthorized(

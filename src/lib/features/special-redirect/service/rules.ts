@@ -1,8 +1,9 @@
 import { z } from 'zod'
+import { HTTP_PROTOCOLS } from '../../../shared/constants.ts'
 
-const PARAMETER_PATTERN = /:([A-Za-z][A-Za-z0-9_]*)/g
-const PARAMETER_NAME = /^[A-Za-z][A-Za-z0-9_]*$/
-const SAFE_PATH_PARAMETER = '([A-Za-z0-9_-]+)'
+const PARAMETER_PATTERN = /:([A-Za-z]\w*)/g
+const PARAMETER_NAME = /^[A-Za-z]\w*$/
+const SAFE_PATH_PARAMETER = String.raw`([\w-]+)`
 
 export interface SpecialRedirectRule {
   sourcePath: string
@@ -67,7 +68,7 @@ function parseOrThrow<T>(
 }
 
 function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return value.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)
 }
 
 function parseRuleEntries(value: unknown): unknown[] {
@@ -138,7 +139,7 @@ function destinationSchema(names: Set<string>) {
       return
     }
     if (
-      !['http:', 'https:'].includes(parsed.protocol) ||
+      !HTTP_PROTOCOLS.has(parsed.protocol) ||
       parsed.username ||
       parsed.password
     ) {
