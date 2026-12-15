@@ -29,7 +29,7 @@ export default defineConfig({
       FLAGSHIP_APP_ID: bindings.secret(),
       CLOUDFLARE_ACCOUNT_ID: bindings.secret(),
       SPECIAL_REDIRECT_RULES: bindings.secret(),
-      ...(process.env.FLAGSHIP_API_TOKEN ? { FLAGSHIP_API_TOKEN: bindings.secret() } : {}),
+      FLAGSHIP_API_TOKEN: bindings.secret(),
     },
   },
 });

@@ -27,9 +27,8 @@ existing shortening page and redirect behavior.
    `CLOUDFLARE_ACCOUNT_ID`, `FLAGSHIP_APP_ID`, `FLAGSHIP_API_TOKEN`, and
    `PATTERN_SECRET`, and bind the `TOKENS` KV namespace. See Access Tokens in
    the README for issuing owner and member tokens.
-4. Deploy the Worker. Operators open the product page, paste a member or owner
-   token, and switch to the Flagship tab; there is no standalone settings page
-   route.
+4. Deploy the Worker. Operators sign in with a member or owner token and open
+   `/flagship`, the server-rendered management page. It has no client-side routing.
 
 When the built `frontend/` app is deployed to GitHub Pages or another static
 host, set its `shorten-url-worker-origin` meta tag to the public Worker origin.

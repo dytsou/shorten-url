@@ -1242,6 +1242,7 @@ export default function App() {
             </a>
             <a href="/about">Docs</a>
             <a href="/api/">API</a>
+            <a href="/flagship">Flagship</a>
           </nav>
           <p>
             © 2026 dytsou. Licensed under{" "}
