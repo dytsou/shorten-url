@@ -1,16 +1,24 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createWorkerHandler } from "../src/lib/worker-handler.js";
 import { isFrontendAssetPath } from "../src/lib/assets.js";
 import { createResponses } from "../src/lib/responses.js";
-import {
-  createAssetsBinding,
-  createWorkerEnvironment,
-  mockedAccessHeaders,
-} from "./mocks/cloudflare-workers.js";
+import { createAssetsBinding, createWorkerEnvironment } from "./mocks/cloudflare-workers.js";
+import { bearerHeaders, createAuthEnv, mintToken } from "./mocks/pattern-tokens.js";
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
+
+const authEnv = createAuthEnv();
+let memberToken;
+
+beforeAll(async () => {
+  memberToken = await mintToken(authEnv, "member");
+});
+
+function memberHeaders() {
+  return bearerHeaders(memberToken);
+}
 
 function request(path, options = {}) {
   return new Request(`https://short.example${path}`, options);
@@ -21,6 +29,10 @@ function createAssets() {
     "/": new Response("<html><body>worker shell</body></html>", {
       headers: { "content-type": "text/html;charset=UTF-8" },
     }),
+    "/docs/index.html": new Response(
+      "<html><body><h1>Shorten URL</h1><p>Documentation and API reference</p></body></html>",
+      { headers: { "content-type": "text/html;charset=UTF-8" } }
+    ),
     "/assets/main.js": new Response("console.log('asset');", {
       headers: { "content-type": "text/javascript;charset=UTF-8" },
     }),
@@ -41,7 +53,7 @@ function createAssets() {
 }
 
 function createEnvironment(assets) {
-  return createWorkerEnvironment({ assets });
+  return createWorkerEnvironment({ assets, ...authEnv });
 }
 
 function createHandler(options = {}) {
@@ -49,7 +61,7 @@ function createHandler(options = {}) {
     flagshipAdapter: options.flagshipAdapter || {
       evaluate: vi.fn().mockResolvedValue({ outcome: "unmatched" }),
     },
-    verifyToken: options.verifyToken,
+    configOverrides: options.configOverrides,
   });
 }
 
@@ -58,7 +70,10 @@ describe("Worker-hosted frontend assets", () => {
     const assets = createAssets();
     const worker = createHandler();
 
-    const response = await worker(request("/"), createEnvironment(assets));
+    const response = await worker(
+      request("/", { headers: memberHeaders() }),
+      createEnvironment(assets)
+    );
 
     expect(response.status).toBe(200);
     expect(await response.text()).toContain("worker shell");
@@ -66,30 +81,64 @@ describe("Worker-hosted frontend assets", () => {
     expect(new URL(assets.calls[0].url).pathname).toBe("/");
   });
 
-  it("serves the Swagger UI and OpenAPI spec at the root API path", async () => {
+  it("mounts the product at its configured path and serves bundled docs from the root", async () => {
     const assets = createAssets();
-    const worker = createHandler();
+    const pagesFetch = vi.fn().mockImplementation(async () => new Response("documentation"));
+    vi.stubGlobal("fetch", pagesFetch);
+    const flagshipAdapter = {
+      evaluate: vi.fn().mockResolvedValue({ outcome: "unmatched" }),
+    };
+    const worker = createHandler({
+      configOverrides: {
+        frontend: {
+          homePath: "/shorten",
+          url: "https://docs.example/",
+          pagesBase: "https://docs.example/",
+        },
+      },
+      flagshipAdapter,
+    });
     const environment = createEnvironment(assets);
 
-    const redirect = await worker(request("/api?from=footer"), environment);
-    expect(redirect.status).toBe(308);
-    expect(redirect.headers.get("location")).toBe("https://short.example/api/?from=footer");
+    const homepage = await worker(request("/"), environment);
+    expect(homepage.status).toBe(200);
+    expect(await homepage.text()).toContain("Documentation and API reference");
+    expect(new URL(assets.calls[0].url).pathname).toBe("/docs/index.html");
 
-    const docs = await worker(request("/api/"), environment);
-    expect(docs.status).toBe(200);
-    expect(await docs.text()).toContain("SwaggerUIBundle");
-    expect(new URL(assets.calls[0].url).pathname).toBe("/api/");
+    const apiDocs = await worker(request("/api/"), environment);
+    expect(apiDocs.status).toBe(200);
+    expect(await apiDocs.text()).toContain("SwaggerUIBundle");
+    expect(new URL(assets.calls[1].url).pathname).toBe("/api/");
 
-    const spec = await worker(request("/api/openapi.yaml"), environment);
-    expect(spec.status).toBe(200);
-    expect(await spec.text()).toContain("openapi: 3.1.0");
-    expect(new URL(assets.calls[1].url).pathname).toBe("/api/openapi.yaml");
+    const apiSpec = await worker(request("/api/openapi.yaml"), environment);
+    expect(apiSpec.status).toBe(200);
+    expect(await apiSpec.text()).toContain("openapi: 3.1.0");
+    expect(new URL(assets.calls[2].url).pathname).toBe("/api/openapi.yaml");
+
+    const product = await worker(request("/shorten", { headers: memberHeaders() }), environment);
+    expect(product.status).toBe(200);
+    expect(await product.text()).toContain("worker shell");
+    expect(new URL(assets.calls[3].url).pathname).toBe("/");
+    expect(assets.fetch).toHaveBeenCalledTimes(4);
+    expect(pagesFetch).not.toHaveBeenCalled();
+    expect(flagshipAdapter.evaluate).toHaveBeenCalledTimes(1);
   });
 
-  it("serves the website usage guide from /about", async () => {
+  it("serves the website usage guide at /about without fetching the root docs page", async () => {
     const assets = createAssets();
+    const pagesFetch = vi.fn();
+    vi.stubGlobal("fetch", pagesFetch);
     const flagshipAdapter = { evaluate: vi.fn() };
-    const worker = createWorkerHandler({ flagshipAdapter });
+    const worker = createHandler({
+      configOverrides: {
+        frontend: {
+          homePath: "/shorten",
+          url: "https://docs.example/",
+          pagesBase: "https://docs.example/",
+        },
+      },
+      flagshipAdapter,
+    });
     const environment = createEnvironment(assets);
 
     const trailingSlash = await worker(request("/about/?from=footer"), environment);
@@ -104,14 +153,14 @@ describe("Worker-hosted frontend assets", () => {
     expect(page).toContain("Troubleshooting");
     expect(page).toContain("Deployment Checklist");
     expect(new URL(assets.calls[0].url).pathname).toBe("/about");
-    expect(flagshipAdapter.evaluate).not.toHaveBeenCalled();
     expect(assets.fetch).toHaveBeenCalledTimes(1);
+    expect(flagshipAdapter.evaluate).not.toHaveBeenCalled();
+    expect(pagesFetch).not.toHaveBeenCalled();
   });
 
   it("removes settings page routes while keeping settings APIs protected", async () => {
     const assets = createAssets();
-    const verifyToken = vi.fn().mockResolvedValue(true);
-    const worker = createHandler({ verifyToken });
+    const worker = createHandler();
     const environment = createEnvironment(assets);
 
     const removed = await worker(request("/settings"), environment);
@@ -120,11 +169,11 @@ describe("Worker-hosted frontend assets", () => {
     expect(assets.fetch).not.toHaveBeenCalled();
 
     const deniedApi = await worker(request("/settings/api/flags"), environment);
-    expect(deniedApi.status).toBe(403);
+    expect(deniedApi.status).toBe(401);
     expect(assets.fetch).not.toHaveBeenCalled();
 
     const nested = await worker(
-      request("/settings/advanced", { headers: mockedAccessHeaders() }),
+      request("/settings/advanced", { headers: memberHeaders() }),
       environment
     );
     expect(nested.status).toBe(404);
@@ -132,48 +181,55 @@ describe("Worker-hosted frontend assets", () => {
     expect(assets.fetch).not.toHaveBeenCalled();
   });
 
-  it("does not trust Access-like headers on an unlisted host", async () => {
+  it("checks the PAT before path or route checks on every POST", async () => {
     const assets = createAssets();
-    const environment = {
-      ...createEnvironment(assets),
-      ACCESS_ALLOWED_HOSTS: "short.example",
-    };
-    const worker = createHandler({ verifyToken: vi.fn().mockResolvedValue(true) });
+    const environment = createEnvironment(assets);
+    const worker = createHandler();
 
-    const settings = await worker(
-      new Request("https://direct-worker.example/settings", { headers: mockedAccessHeaders() }),
+    const unknownPath = await worker(
+      request("/not-an-api", { method: "POST", body: "{}" }),
       environment
     );
-    expect(settings.status).toBe(404);
+    expect(unknownPath.status).toBe(401);
     expect(assets.fetch).not.toHaveBeenCalled();
+  });
 
-    const shorten = await worker(
+  it("requires a PAT for POST /shorten on any host", async () => {
+    const assets = createAssets();
+    const environment = createEnvironment(assets);
+    const worker = createHandler();
+
+    const unauthenticated = await worker(
+      new Request("https://direct-worker.example/shorten", { method: "POST", body: "{}" }),
+      environment
+    );
+    expect(unauthenticated.status).toBe(401);
+
+    const authenticated = await worker(
       new Request("https://direct-worker.example/shorten", {
         method: "POST",
-        headers: mockedAccessHeaders(),
+        headers: memberHeaders(),
         body: "{}",
       }),
       environment
     );
-    expect(shorten.status).toBe(403);
+    expect(authenticated.status).toBe(400);
+    expect(assets.fetch).not.toHaveBeenCalled();
   });
 
   it("removes HEAD settings pages and keeps settings APIs ahead of assets", async () => {
     const assets = createAssets();
-    const worker = createHandler({ verifyToken: vi.fn().mockResolvedValue(true) });
+    const worker = createHandler();
     const environment = createEnvironment(assets);
 
     const shell = await worker(
-      request("/settings/", { method: "HEAD", headers: mockedAccessHeaders() }),
+      request("/settings/", { method: "HEAD", headers: memberHeaders() }),
       environment
     );
     expect(shell.status).toBe(404);
     expect(assets.fetch).not.toHaveBeenCalled();
 
-    const api = await worker(
-      request("/settings/api", { headers: mockedAccessHeaders() }),
-      environment
-    );
+    const api = await worker(request("/settings/api", { headers: memberHeaders() }), environment);
     expect(api.status).toBe(404);
     expect((await api.json()).message).toBe("Settings route not found");
     expect(assets.fetch).not.toHaveBeenCalled();
@@ -191,7 +247,7 @@ describe("Worker-hosted frontend assets", () => {
       request("/shorten", { method: "POST", body: "{}" }),
       environment
     );
-    expect(deniedShorten.status).toBe(403);
+    expect(deniedShorten.status).toBe(401);
 
     const developmentOnlyPage = await worker(request("/shorten"), environment);
     expect(developmentOnlyPage.status).toBe(404);
@@ -239,7 +295,7 @@ describe("Worker-hosted frontend assets", () => {
 
   it("returns a controlled failure when the asset binding is unavailable", async () => {
     const worker = createHandler();
-    const response = await worker(request("/"), createEnvironment());
+    const response = await worker(request("/", { headers: memberHeaders() }), createEnvironment());
 
     expect(response.status).toBe(503);
     expect(await response.text()).toBe("Frontend assets are unavailable");

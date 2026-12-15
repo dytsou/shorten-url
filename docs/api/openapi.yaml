@@ -7,9 +7,11 @@ info:
 
     Shortening requests use `POST /`, regardless of the page path. The production
     branch may mount the product page at `/shorten`; API routes remain rooted at `/`.
+    On production, `GET /` serves the documentation landing page and `GET /shorten`
+    serves the product interface.
     Short links resolve through `GET /{key}`. Flag definitions are managed at
-    `/settings/api/*`; these routes require Cloudflare Access. Mutating management
-    requests also require a CSRF token obtained from `/settings/api/csrf`.
+    `/settings/api/*`; these routes require an `Authorization: Bearer <token>` header
+    carrying a personal access token issued by `@dytsou/pattern`.
 
     The interactive API reference is published separately from the Worker at the
     documentation site's `/api/` path.
@@ -31,8 +33,7 @@ paths:
       summary: Shorten a URL
       description: Create a short URL, optionally with a custom slug.
       security:
-        - CloudflareAccessJwt: []
-          CloudflareAccessUserEmail: []
+        - BearerAuth: []
       requestBody:
         required: true
         content:
@@ -44,6 +45,8 @@ paths:
           $ref: "#/components/responses/ShortenCreated"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/AccessDenied"
         "403":
           $ref: "#/components/responses/AccessDenied"
         "404":
@@ -53,10 +56,10 @@ paths:
     get:
       tags: [Short links]
       operationId: getHomepage
-      summary: Get the Shorten URL application
+      summary: Get the public landing page
       responses:
         "200":
-          description: Worker-hosted application HTML.
+          description: Production documentation HTML. Other deployments may serve the application here.
           content:
             text/html:
               schema:
@@ -98,30 +101,6 @@ paths:
               schema:
                 type: string
 
-  /settings/api/csrf:
-    get:
-      tags: [Flagship management]
-      operationId: getSettingsCsrfToken
-      summary: Get a CSRF token for management writes
-      description: |
-        Requires Cloudflare Access authentication. The token is scoped to the request
-        origin and authenticated user's email. Use it in the `X-CSRF-Token` header
-        on each management POST or PUT request.
-      security:
-        - CloudflareAccessJwt: []
-          CloudflareAccessUserEmail: []
-      responses:
-        "200":
-          description: CSRF token created.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CsrfTokenResponse"
-        "403":
-          $ref: "#/components/responses/AccessDenied"
-        "503":
-          $ref: "#/components/responses/SettingsUnavailable"
-
   /settings/api/flags:
     get:
       tags: [Flagship management]
@@ -129,8 +108,7 @@ paths:
       summary: Read the managed shortening flag
       description: Returns the `shorten-routing` flag when it exists.
       security:
-        - CloudflareAccessJwt: []
-          CloudflareAccessUserEmail: []
+        - BearerAuth: []
       responses:
         "200":
           description: Managed flag list.
@@ -138,6 +116,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FlagListResponse"
+        "401":
+          $ref: "#/components/responses/AccessDenied"
         "403":
           $ref: "#/components/responses/AccessDenied"
         "502":
@@ -149,14 +129,9 @@ paths:
       operationId: createShorteningFlag
       summary: Create the shortening flag
       description: |
-        Creates the `shorten-routing` flag. Send the same-origin `Origin` header
-        (or a same-origin `Referer` when `Origin` is absent) and the CSRF token
-        returned by `GET /settings/api/csrf`.
+        Creates the `shorten-routing` flag.
       security:
-        - CloudflareAccessJwt: []
-          CloudflareAccessUserEmail: []
-      parameters:
-        - $ref: "#/components/parameters/CsrfToken"
+        - BearerAuth: []
       requestBody:
         required: true
         content:
@@ -172,6 +147,8 @@ paths:
                 $ref: "#/components/schemas/FlagResponse"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/AccessDenied"
         "403":
           $ref: "#/components/responses/AccessDenied"
         "413":
@@ -188,13 +165,9 @@ paths:
       summary: Save a shortening flag draft
       description: |
         Saves the draft using optimistic concurrency. `expectedUpdatedAt` must
-        match the currently saved version. Include the same-origin `Origin`
-        header (or a same-origin `Referer` when absent) and the CSRF token.
+        match the currently saved version.
       security:
-        - CloudflareAccessJwt: []
-          CloudflareAccessUserEmail: []
-      parameters:
-        - $ref: "#/components/parameters/CsrfToken"
+        - BearerAuth: []
       requestBody:
         required: true
         content:
@@ -210,6 +183,8 @@ paths:
                 $ref: "#/components/schemas/FlagResponse"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/AccessDenied"
         "403":
           $ref: "#/components/responses/AccessDenied"
         "409":
@@ -228,14 +203,9 @@ paths:
       summary: Publish the saved shortening flag
       description: |
         Publishes the current saved version. The required `expectedUpdatedAt`
-        prevents publishing a draft that changed after it was loaded. Include the
-        same-origin `Origin` header (or a same-origin `Referer` when absent) and
-        the CSRF token.
+        prevents publishing a draft that changed after it was loaded.
       security:
-        - CloudflareAccessJwt: []
-          CloudflareAccessUserEmail: []
-      parameters:
-        - $ref: "#/components/parameters/CsrfToken"
+        - BearerAuth: []
       requestBody:
         required: true
         content:
@@ -249,6 +219,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FlagResponse"
+        "401":
+          $ref: "#/components/responses/AccessDenied"
         "403":
           $ref: "#/components/responses/AccessDenied"
         "409":
@@ -262,29 +234,60 @@ paths:
 
 components:
   securitySchemes:
-    CloudflareAccessJwt:
-      type: apiKey
-      in: header
-      name: Cf-Access-Jwt-Assertion
-      description: Cloudflare Access JWT assertion supplied by the Access-protected hostname.
-    CloudflareAccessUserEmail:
-      type: apiKey
-      in: header
-      name: Cf-Access-Authenticated-User-Email
-      description: Authenticated user's email supplied by Cloudflare Access.
-  parameters:
-    CsrfToken:
-      in: header
-      name: X-CSRF-Token
-      required: true
-      description: Token returned by `GET /settings/api/csrf`.
-      schema:
-        type: string
+    BearerAuth:
+      type: http
+      scheme: bearer
+      description: Personal access token issued by `@dytsou/pattern`.
   schemas:
     ShortenRequest:
       type: object
-      required: [url]
       properties:
+        mode:
+          type: string
+          enum: [single, ab, ip]
+          default: single
+          description: Routing mode. Use `ab` with `variants` and `ip` with `rules`.
+        enabled:
+          type: boolean
+          default: true
+          description: Set to false to switch off the whole link. A disabled link returns 404.
+        fallback:
+          type: string
+          format: uri
+          description: Required for `ab`, where it takes the weight the enabled variants leave unused and receives every visitor while the A/B test switch is off. Required for `ip` as the default for visitors that match no enabled rule. Not used by `single`.
+        variants:
+          type: array
+          items:
+            type: object
+            required: [url, weight]
+            properties:
+              url:
+                type: string
+                format: uri
+              weight:
+                type: integer
+                minimum: 1
+                maximum: 100
+              enabled:
+                type: boolean
+                default: true
+                description: Set to false to take this destination out of rotation. Its share goes to `fallback`.
+        rules:
+          type: array
+          items:
+            type: object
+            required: [cidr, url]
+            properties:
+              cidr:
+                type: string
+                description: IPv4 or IPv6 address, or a CIDR range such as 203.0.113.0/24.
+              url:
+                type: string
+                format: uri
+              enabled:
+                type: boolean
+                default: true
+                description: Set to false to skip this rule. Visitors fall through to later rules or `fallback`.
         url:
           type: string
           format: uri
@@ -304,13 +307,6 @@ components:
           type: string
           format: uri
           example: https://your-worker-domain.example/abc123
-    CsrfTokenResponse:
-      type: object
-      required: [csrfToken]
-      properties:
-        csrfToken:
-          type: string
-          description: Origin- and user-scoped token required for management writes.
     FlagDefinition:
       type: object
       description: Draft definition for the single `shorten-routing` flag.
@@ -475,7 +471,7 @@ components:
           schema:
             $ref: "#/components/schemas/ErrorResponse"
     AccessDenied:
-      description: Cloudflare Access authentication, origin validation, or CSRF validation failed.
+      description: Access token missing, invalid, revoked, or not granted this endpoint.
       content:
         application/json:
           schema:

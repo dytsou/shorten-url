@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   createFrontendConfig,
-  loadSettings,
-  nextWorkspaceTab,
+  flagshipPageHref,
+  linksPageHref,
   normalizePath,
-  settingsApiUrl,
   shortenUrl,
-  updateShorteningFlag,
   workerUrl,
 } from "../frontend/src/api.js";
 
@@ -40,15 +38,12 @@ describe("frontend API configuration", () => {
         location: { origin: "https://short.example", pathname: "/shorten" },
       },
       documentRef: documentWithMeta({
-        "shorten-url-settings-path": "/settings",
         "shorten-url-shorten-path": "/",
       }),
     });
 
     expect(config.workerOrigin).toBe("https://short.example");
-    expect(config.isLocalDevelopment).toBe(false);
     expect(config.homePath).toBe("/shorten");
-    expect(config.settingsPath).toBe("/settings");
     expect(config.shortenApiPath).toBe("/");
     expect(workerUrl(config.shortenApiPath, config)).toBe("https://short.example/");
   });
@@ -60,15 +55,12 @@ describe("frontend API configuration", () => {
       },
       documentRef: documentWithMeta({
         "shorten-url-worker-origin": "https://worker.example",
-        "shorten-url-settings-path": "/settings",
       }),
     });
 
     expect(config.workerOrigin).toBe("https://worker.example");
-    expect(config.isLocalDevelopment).toBe(false);
     expect(config.homePath).toBe("/");
     expect(workerUrl("/shorten", config)).toBe("https://worker.example/shorten");
-    expect(settingsApiUrl("/csrf", config)).toBe("https://worker.example/settings/api/csrf");
   });
 
   it("keeps frontend and settings API paths rooted at /", () => {
@@ -80,10 +72,7 @@ describe("frontend API configuration", () => {
     });
 
     expect(config.homePath).toBe("/");
-    expect(config.isLocalDevelopment).toBe(true);
-    expect(config.settingsPath).toBe("/settings");
     expect(config.shortenApiPath).toBe("/");
-    expect(settingsApiUrl("/flags", config)).toBe("http://localhost:8787/settings/api/flags");
   });
 
   it("falls back to the current origin when the public origin is invalid", () => {
@@ -94,29 +83,11 @@ describe("frontend API configuration", () => {
 
     expect(config.workerOrigin).toBe("https://pages.example");
     expect(config.workerOriginConfigured).toBe(true);
-    expect(config.isLocalDevelopment).toBe(false);
-  });
-});
-
-describe("frontend workspace tabs", () => {
-  it.each([
-    ["shorten", "ArrowRight", "settings"],
-    ["settings", "ArrowRight", "shorten"],
-    ["settings", "ArrowLeft", "shorten"],
-    ["shorten", "ArrowLeft", "settings"],
-    ["settings", "Home", "shorten"],
-    ["shorten", "End", "settings"],
-  ])("moves from %s with %s to %s", (activeTab, key, expected) => {
-    expect(nextWorkspaceTab(activeTab, key)).toBe(expected);
-  });
-
-  it("ignores unrelated keys", () => {
-    expect(nextWorkspaceTab("shorten", "Enter")).toBeNull();
   });
 });
 
 describe("frontend API calls", () => {
-  it("posts the shortener payload and includes credentials for Access", async () => {
+  it("posts the shortener payload with the session cookie, not a Bearer header", async () => {
     const config = { workerOrigin: "https://worker.example", shortenApiPath: "/" };
     const calls = [];
     const shortUrl = await shortenUrl(
@@ -130,63 +101,25 @@ describe("frontend API calls", () => {
 
     expect(shortUrl).toBe("https://worker.example/launch");
     expect(calls[0].url).toBe("https://worker.example/");
-    expect(calls[0].options.credentials).toBe("include");
+    expect(calls[0].options.headers.Authorization).toBeUndefined();
     expect(JSON.parse(calls[0].options.body)).toEqual({
       url: "https://example.com/path",
       custom_slug: "launch",
     });
   });
+});
 
-  it("loads the CSRF token and the shortening flag", async () => {
-    const config = { workerOrigin: "https://worker.example", settingsPath: "/settings" };
-    const requested = [];
-    const settings = await loadSettings(config, async (url) => {
-      requested.push(url);
-      if (url.endsWith("/csrf")) return response({ csrfToken: "csrf-token" });
-      return response({
-        flags: [
-          {
-            key: "other-flag",
-          },
-          {
-            key: "shorten-routing",
-            updatedAt: "v1",
-            defaultVariant: "control",
-          },
-        ],
-      });
-    });
-
-    expect(requested).toEqual([
-      "https://worker.example/settings/api/csrf",
-      "https://worker.example/settings/api/flags",
-    ]);
-    expect(settings.csrfToken).toBe("csrf-token");
-    expect(settings.flag.updatedAt).toBe("v1");
+describe("Flagship page link", () => {
+  it("follows the app path", () => {
+    expect(flagshipPageHref("/shorten")).toBe("/shorten/flagship");
+    expect(flagshipPageHref("/shorten/")).toBe("/shorten/flagship");
+    expect(flagshipPageHref("/")).toBe("/flagship");
   });
+});
 
-  it("sends the optimistic-concurrency version when saving a flag", async () => {
-    const config = { workerOrigin: "https://worker.example", settingsPath: "/settings" };
-    const calls = [];
-    await updateShorteningFlag(
-      {
-        key: "shorten-routing",
-        enabled: true,
-        defaultVariant: "control",
-        variants: [{ key: "control", value: { url: "https://example.com" } }],
-        rules: [],
-      },
-      "2026-09-05T00:00:00Z",
-      config,
-      "csrf-token",
-      async (url, options) => {
-        calls.push({ url, options });
-        return response({ flag: { key: "shorten-routing" } });
-      }
-    );
-
-    expect(calls[0].url).toBe("https://worker.example/settings/api/flag/shorten-routing");
-    expect(calls[0].options.headers["X-CSRF-Token"]).toBe("csrf-token");
-    expect(JSON.parse(calls[0].options.body).expectedUpdatedAt).toBe("2026-09-05T00:00:00Z");
+describe("Links page link", () => {
+  it("follows the app path", () => {
+    expect(linksPageHref("/shorten")).toBe("/shorten/links");
+    expect(linksPageHref("/")).toBe("/links");
   });
 });

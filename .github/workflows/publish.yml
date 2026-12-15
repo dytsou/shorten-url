@@ -45,14 +45,11 @@ jobs:
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           # Skip reinstall when npmjs already installed deps in this job.
-          install-deps:
-            ${{ steps.npmjs.outputs.published == 'true' && 'false' || 'true' }}
-          verify-pack:
-            ${{ steps.npmjs.outputs.published == 'true' && 'false' || 'true' }}
+          install-deps: ${{ steps.npmjs.outputs.published == 'true' && 'false' || 'true' }}
+          verify-pack: ${{ steps.npmjs.outputs.published == 'true' && 'false' || 'true' }}
 
       - name: GitHub Release
-        if:
-          steps.npmjs.outputs.published == 'true' ||
+        if: steps.npmjs.outputs.published == 'true' ||
           steps.ghpkg.outputs.published == 'true'
         uses: dytsou/release/github@f4ac7961c8c67fc6887ce2265a19d01929960ce5 # v1.3.5 (@v1)
         with:

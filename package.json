@@ -6,10 +6,12 @@
   "main": "src/worker.js",
   "scripts": {
     "build": "pnpm --dir frontend build",
-    "dev": "pnpm build && wrangler dev --assets ./frontend/dist",
-    "deploy": "pnpm build && wrangler deploy",
-    "logs": "wrangler tail",
-    "preview": "pnpm build && wrangler dev --assets ./frontend/dist",
+    "dev": "pnpm build && cf dev",
+    "deploy": "pnpm build && node scripts/deploy-worker.js",
+    "deploy:ci": "pnpm build && cf deploy",
+    "logs": "cf observability tail --worker shorten-url",
+    "flagship:create": "node scripts/create-flagship-app.js",
+    "preview": "pnpm build && cf dev",
     "publish:npmjs": "pnpm publish --registry https://registry.npmjs.org",
     "publish:github": "pnpm publish --registry https://npm.pkg.github.com",
     "format": "prettier --write .",
@@ -39,10 +41,11 @@
     "node": ">=24.0.0"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "2.0.3",
+    "cf": "1.1.0",
     "prettier": "^3.9.10",
     "vite": "8.4.2",
-    "vitest": "^5.1.0",
-    "wrangler": "^4.158.0"
+    "vitest": "^5.1.0"
   },
   "packageManager": "pnpm@12.20.0",
   "files": [
@@ -53,5 +56,9 @@
     "frontend/",
     "README.md",
     "LICENSE"
-  ]
+  ],
+  "dependencies": {
+    "@dytsou/pattern": "2.0.4",
+    "hono": "4.13.23"
+  }
 }

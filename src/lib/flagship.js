@@ -35,7 +35,6 @@ export class FlagshipManagementError extends Error {
  * @property {string} [CLOUDFLARE_ACCOUNT_ID] Account identifier for management calls.
  * @property {string} [FLAGSHIP_APP_ID] Flagship app identifier for management calls.
  * @property {string} [FLAGSHIP_API_TOKEN] Secret token for management calls.
- * @property {string} [FLAGSHIP_CSRF_SECRET] Secret used for settings CSRF tokens.
  */
 
 function getBinding(env) {
@@ -255,6 +254,18 @@ export function createFlagshipAdapter(
     return saveFlag(validated.value, { expectedUpdatedAt });
   }
 
+  async function upsertProviderFlag(key, body) {
+    try {
+      return await managementRequest(`/${encodeURIComponent(key)}`, {
+        method: "PUT",
+        body: JSON.stringify(body),
+      });
+    } catch (error) {
+      if (error?.status !== 404) throw error;
+      return managementRequest("", { method: "POST", body: JSON.stringify(body) });
+    }
+  }
+
   return {
     evaluate,
     listFlags,
@@ -262,6 +273,7 @@ export function createFlagshipAdapter(
     saveFlag,
     createFlag,
     publishFlag,
+    upsertProviderFlag,
     normalizeProviderFlag: fromProviderFlag,
   };
 }

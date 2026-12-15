@@ -1,6 +1,17 @@
+import {
+  APP_GRANT,
+  LOGIN_PATH,
+  authorizeRequest,
+  handleAdminRequest,
+  isAdminPath,
+} from "./auth.js";
+import { handleLoginRequest } from "./pat-login.js";
+import { flagshipPagePath, handleFlagshipPage } from "./flagship-page.js";
+import { handleLinksPage, linksPagePath } from "./links-page.js";
 import { fetchFrontendAsset, isFrontendAssetPath } from "./assets.js";
 import { createFlagRoutes } from "./flag-routes.js";
 import { createFlagshipAdapter } from "./flagship.js";
+import { createRoutingSwitches } from "./routing-switches.js";
 import { endpointsFromFrontend } from "./endpoints.js";
 import { createShortener } from "./shortener.js";
 import { createRuntimeConfig } from "./runtime-config.js";
@@ -8,9 +19,38 @@ import { createRuntimeConfig } from "./runtime-config.js";
 const API_DOC_PATHS = new Set(["/api/", "/api/index.html", "/api/openapi.yaml"]);
 const ABOUT_DOC_PATHS = new Set(["/about", "/about.html"]);
 
-async function handleEarlyRequest({ request, requestURL, env, shortener, flagRoutes }) {
+async function handleEarlyRequest({
+  request,
+  requestURL,
+  env,
+  shortener,
+  flagRoutes,
+  authorize,
+  homePath,
+  worker,
+}) {
   if (request.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: shortener.htmlHeaders() });
+  }
+
+  if (isAdminPath(requestURL.pathname)) return handleAdminRequest(request, env);
+  if (requestURL.pathname === LOGIN_PATH) return handleLoginRequest(request, env, homePath);
+  const linksPage = linksPagePath(homePath);
+  if (requestURL.pathname === linksPage || requestURL.pathname.startsWith(`${linksPage}/`)) {
+    return handleLinksPage(request, env, { homePath, worker });
+  }
+  const flagshipPage = flagshipPagePath(homePath);
+  if (requestURL.pathname === flagshipPage || requestURL.pathname.startsWith(`${flagshipPage}/`)) {
+    return handleFlagshipPage(request, env, { homePath });
+  }
+  if (request.method === "POST") {
+    const authorization = await authorize(request);
+    if (!authorization.ok) {
+      return shortener.jsonResponse(
+        { status: authorization.status, message: authorization.message },
+        authorization.status
+      );
+    }
   }
 
   const settingsResponse = flagRoutes.handleSettings(request, requestURL.pathname);
@@ -39,23 +79,22 @@ async function handleEarlyRequest({ request, requestURL, env, shortener, flagRou
   return null;
 }
 
-async function handlePageRequest({
-  request,
-  requestURL,
-  env,
-  shortener,
-  flagRoutes,
-  homePath = "/",
-  rootResponse,
-}) {
+async function handlePageRequest({ request, requestURL, env, shortener, flagRoutes, homePath }) {
+  if (requestURL.pathname === homePath && (request.method === "GET" || request.method === "HEAD")) {
+    const authorization = await authorizeRequest(request, env, APP_GRANT);
+    if (!authorization.ok) {
+      const login = `${LOGIN_PATH}?next=${encodeURIComponent(homePath)}`;
+      return Response.redirect(new URL(login, requestURL), 302);
+    }
+  }
   const path = requestURL.pathname.split("/")[1] || "";
   const variantResponse = await flagRoutes.evaluateShortening(request, requestURL.pathname, () =>
     fetchFrontendAsset(env, request, "/")
   );
   if (variantResponse) return variantResponse;
   if (requestURL.pathname === homePath) return fetchFrontendAsset(env, request, "/");
-  if (requestURL.pathname === "/" && homePath !== "/" && rootResponse) {
-    return rootResponse();
+  if (requestURL.pathname === "/" && homePath !== "/") {
+    return fetchFrontendAsset(env, request, "/docs/index.html");
   }
   if (requestURL.pathname === "/favicon.ico") {
     return Response.redirect(new URL("/favicon.svg", request.url), 302);
@@ -71,7 +110,7 @@ async function handlePageRequest({
   ) {
     return shortener.jsonResponse({ status: 404, message: "API route not found" }, 404);
   }
-  return shortener.handleShortUrlRedirect(path, requestURL.search);
+  return shortener.handleShortUrlRedirect(request, path, requestURL.search);
 }
 
 /**
@@ -84,12 +123,13 @@ export function createWorkerHandler({
   config: fixedConfig,
   configOverrides = {},
   flagshipAdapter,
-  verifyToken,
 } = {}) {
   return async function workerHandler(request, env = {}) {
     const config = fixedConfig || createRuntimeConfig(env, configOverrides);
     const requestURL = new URL(request.url);
     const endpoints = endpointsFromFrontend(config.frontend);
+    const homePath = config.frontend.homePath || "/";
+    const authorize = (authorizedRequest) => authorizeRequest(authorizedRequest, env);
     const shortener = createShortener({
       worker: {
         ...config.worker,
@@ -97,16 +137,14 @@ export function createWorkerHandler({
       },
       endpoints,
       kv: env.LINKS,
-      env,
+      routingSwitches: createRoutingSwitches({ env }),
     });
     const flagRoutes = createFlagRoutes({
       prefix: "/settings",
-      shorteningPath: "/",
-      pageUrl: endpoints.shortenPage,
+      shorteningPath: homePath,
       shortener,
-      env,
       adapter: flagshipAdapter || createFlagshipAdapter(env),
-      verifyToken,
+      authorize,
     });
 
     const earlyResponse = await handleEarlyRequest({
@@ -115,8 +153,18 @@ export function createWorkerHandler({
       env,
       shortener,
       flagRoutes,
+      authorize,
+      homePath,
+      worker: config.worker,
     });
     if (earlyResponse) return earlyResponse;
-    return handlePageRequest({ request, requestURL, env, shortener, flagRoutes });
+    return handlePageRequest({
+      request,
+      requestURL,
+      env,
+      shortener,
+      flagRoutes,
+      homePath,
+    });
   };
 }
