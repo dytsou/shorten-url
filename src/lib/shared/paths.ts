@@ -1,6 +1,9 @@
+function trimTrailingSlashes(path: string): string {
+  return path.replace(/\/+$/, '')
+}
+
 function pagePath(homePath: string, page: string): string {
-  const base = String(homePath || '/').replace(/\/+$/, '')
-  return `${base}/${page}`
+  return `${trimTrailingSlashes(String(homePath || '/'))}/${page}`
 }
 
 export function linksPagePath(homePath = '/'): string {

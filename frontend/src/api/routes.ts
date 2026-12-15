@@ -1,9 +1,14 @@
+import { stripTrailingSlashes } from './config.ts'
+
+function pageHref(homePath: string, page: string): string {
+  const base = stripTrailingSlashes(String(homePath || '/'))
+  return `${base === '/' ? '' : base}/${page}`
+}
+
 export function linksPageHref(homePath = '/'): string {
-  const base = String(homePath || '/').replace(/\/+$/, '')
-  return `${base}/links`
+  return pageHref(homePath, 'links')
 }
 
 export function flagshipPageHref(homePath = '/'): string {
-  const base = String(homePath || '/').replace(/\/+$/, '')
-  return `${base}/flagship`
+  return pageHref(homePath, 'flagship')
 }
