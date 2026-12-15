@@ -116,13 +116,12 @@ describe("frontend workspace tabs", () => {
 });
 
 describe("frontend API calls", () => {
-  it("posts the shortener payload with the access token as a Bearer header", async () => {
+  it("posts the shortener payload with the session cookie, not a Bearer header", async () => {
     const config = { workerOrigin: "https://worker.example", shortenApiPath: "/" };
     const calls = [];
     const shortUrl = await shortenUrl(
       { url: " https://example.com/path ", customSlug: " launch " },
       config,
-      "pat.token",
       async (url, options) => {
         calls.push({ url, options });
         return response({ short_url: "https://worker.example/launch" }, 201);
@@ -131,19 +130,18 @@ describe("frontend API calls", () => {
 
     expect(shortUrl).toBe("https://worker.example/launch");
     expect(calls[0].url).toBe("https://worker.example/");
-    expect(calls[0].options.credentials).toBeUndefined();
-    expect(calls[0].options.headers.Authorization).toBe("Bearer pat.token");
+    expect(calls[0].options.headers.Authorization).toBeUndefined();
     expect(JSON.parse(calls[0].options.body)).toEqual({
       url: "https://example.com/path",
       custom_slug: "launch",
     });
   });
 
-  it("loads the shortening flag with the access token", async () => {
+  it("loads the shortening flag", async () => {
     const config = { workerOrigin: "https://worker.example", settingsPath: "/settings" };
     const requested = [];
-    const settings = await loadSettings(config, "pat.token", async (url, options) => {
-      requested.push({ url, authorization: options.headers.Authorization });
+    const settings = await loadSettings(config, async (url) => {
+      requested.push(url);
       return response({
         flags: [
           {
@@ -158,9 +156,7 @@ describe("frontend API calls", () => {
       });
     });
 
-    expect(requested).toEqual([
-      { url: "https://worker.example/settings/api/flags", authorization: "Bearer pat.token" },
-    ]);
+    expect(requested).toEqual(["https://worker.example/settings/api/flags"]);
     expect(settings.flag.updatedAt).toBe("v1");
   });
 
@@ -177,7 +173,6 @@ describe("frontend API calls", () => {
       },
       "2026-09-05T00:00:00Z",
       config,
-      "pat.token",
       async (url, options) => {
         calls.push({ url, options });
         return response({ flag: { key: "shorten-routing" } });
@@ -185,7 +180,7 @@ describe("frontend API calls", () => {
     );
 
     expect(calls[0].url).toBe("https://worker.example/settings/api/flag/shorten-routing");
-    expect(calls[0].options.headers.Authorization).toBe("Bearer pat.token");
+    expect(calls[0].options.headers.Authorization).toBeUndefined();
     expect(JSON.parse(calls[0].options.body).expectedUpdatedAt).toBe("2026-09-05T00:00:00Z");
   });
 });

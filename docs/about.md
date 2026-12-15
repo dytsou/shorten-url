@@ -98,7 +98,7 @@ Shortening (`POST /`, `POST /shorten`) and the Flagship settings API (`/settings
 2. Create the first owner token once with the CLI, which calls `/admin/bootstrap` with the same secret. Put `PATTERN_SECRET` in `.prod.vars` first:
    `npx pattern-admin bootstrap https://<your-host> --env-file .prod.vars`
 3. Sign in at `/admin/login` with the owner token, then issue member tokens on `/admin/manage/`. Members can create links and manage the shortening flag. Only owners can open `/admin/`.
-4. Paste a token into the Access token field in the UI. The browser keeps it in `sessionStorage` for that tab only.
+4. Open the app. Without a session, the browser shows a token page at `/auth`. After the token is verified, the browser keeps it in an HttpOnly cookie and returns you to the app. API clients can send the same token as `Authorization: Bearer <token>`.
 
 Grants for owner and member tokens are defined in `src/lib/auth.js`. Revoke a token on `/admin/manage/`; revocation reaches every location within about a minute.
 

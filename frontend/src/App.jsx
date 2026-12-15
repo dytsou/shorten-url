@@ -275,63 +275,7 @@ async function copyText(value) {
   await navigator.clipboard.writeText(value);
 }
 
-const TOKEN_STORAGE_KEY = "shorten-url-access-token";
-
-function readStoredToken() {
-  try {
-    return window.sessionStorage.getItem(TOKEN_STORAGE_KEY) || "";
-  } catch {
-    return "";
-  }
-}
-
-function storeToken(value) {
-  try {
-    if (value) window.sessionStorage.setItem(TOKEN_STORAGE_KEY, value);
-    else window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
-  } catch {
-    return;
-  }
-}
-
-function AccessTokenField({ token, onChange }) {
-  const [draft, setDraft] = useState(token);
-
-  function handleSubmit(event) {
-    event.preventDefault();
-    const next = draft.trim();
-    storeToken(next);
-    onChange(next);
-  }
-
-  return (
-    <form className="token-form" onSubmit={handleSubmit}>
-      <div className="field-group">
-        <label htmlFor="access-token">Access token</label>
-        <div className="slug-input">
-          <input
-            id="access-token"
-            name="accessToken"
-            type="password"
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            placeholder="pat.…"
-            autoComplete="off"
-            spellCheck={false}
-          />
-          <button className="button button--quiet" type="submit">
-            Use token
-          </button>
-        </div>
-        <p className="field-help">
-          Paste a token issued from <code>/admin/manage/</code>. It stays in this browser tab.
-        </p>
-      </div>
-    </form>
-  );
-}
-
-function ShortenerPage({ config, token }) {
+function ShortenerPage({ config }) {
   const [longUrl, setLongUrl] = useState("");
   const [customSlug, setCustomSlug] = useState("");
   const [shortUrl, setShortUrl] = useState("");
@@ -347,17 +291,12 @@ function ShortenerPage({ config, token }) {
       return;
     }
 
-    if (!token) {
-      setError("Add an access token first.");
-      return;
-    }
-
     setBusy(true);
     setCopied(false);
     setError("");
     setShortUrl("");
     try {
-      const result = await shortenUrl({ url: longUrl, customSlug }, config, token);
+      const result = await shortenUrl({ url: longUrl, customSlug }, config);
       setShortUrl(result);
     } catch (requestError) {
       setError(errorMessage(requestError.body, requestError.status, requestError.message));
@@ -1019,7 +958,7 @@ function DefinitionEditor({ definition, setDefinition, disabled }) {
   );
 }
 
-function SettingsPage({ config, token }) {
+function SettingsPage({ config }) {
   const [definition, setDefinition] = useState(emptyDefinition);
   const [version, setVersion] = useState("");
   const [hasFlag, setHasFlag] = useState(false);
@@ -1032,11 +971,6 @@ function SettingsPage({ config, token }) {
     let cancelled = false;
     setPhase("loading");
     setStatus({ tone: "neutral", message: "Loading settings…" });
-    if (!config.isLocalDevelopment && !token) {
-      setPhase("locked");
-      setStatus({ tone: "neutral", message: "Add an access token to load settings." });
-      return undefined;
-    }
     if (config.isLocalDevelopment) {
       try {
         const flag = loadLocalFlagMock();
@@ -1054,7 +988,7 @@ function SettingsPage({ config, token }) {
       }
       return undefined;
     }
-    loadSettings(config, token)
+    loadSettings(config)
       .then(({ flag }) => {
         if (cancelled) return;
         setHasFlag(Boolean(flag));
@@ -1083,7 +1017,7 @@ function SettingsPage({ config, token }) {
     return () => {
       cancelled = true;
     };
-  }, [config, reloadKey, token]);
+  }, [config, reloadKey]);
 
   async function handleSave() {
     if (busy || phase !== "ready") return;
@@ -1101,9 +1035,9 @@ function SettingsPage({ config, token }) {
       if (config.isLocalDevelopment) {
         result = saveLocalFlagMock(payload);
       } else if (hasFlag) {
-        result = await updateShorteningFlag(payload, version, config, token);
+        result = await updateShorteningFlag(payload, version, config);
       } else {
-        result = await createShorteningFlag(payload, config, token);
+        result = await createShorteningFlag(payload, config);
       }
       if (!result?.flag) throw new Error("The Worker returned no saved flag");
       setDefinition(normalizeDefinition(result.flag));
@@ -1136,7 +1070,7 @@ function SettingsPage({ config, token }) {
     try {
       const result = config.isLocalDevelopment
         ? publishLocalFlagMock(version)
-        : await publishShorteningFlag(version, config, token);
+        : await publishShorteningFlag(version, config);
       if (!result?.flag) throw new Error("The Worker returned no published flag");
       setDefinition(normalizeDefinition(result.flag));
       setVersion(result.flag.updatedAt || version);
@@ -1270,7 +1204,6 @@ export default function App() {
   const currentPage = () =>
     typeof window !== "undefined" && window.location.hash === "#/flagship" ? "settings" : "shorten";
   const [activePage, setActivePage] = useState(currentPage);
-  const [token, setToken] = useState(readStoredToken);
   const [settingsVisited, setSettingsVisited] = useState(() => currentPage() === "settings");
 
   useEffect(() => {
@@ -1288,20 +1221,19 @@ export default function App() {
   return (
     <div className="app-shell">
       <main className={`main-content${activePage === "settings" ? " main-content--settings" : ""}`}>
-        <AccessTokenField token={token} onChange={setToken} />
         <section
           id="shorten-page"
           aria-labelledby="shorten-page-title"
           hidden={activePage !== "shorten"}
         >
-          <ShortenerPage config={config} token={token} />
+          <ShortenerPage config={config} />
         </section>
         <section
           id="flagship-page"
           aria-labelledby="flag-page-title"
           hidden={activePage !== "settings"}
         >
-          {settingsVisited ? <SettingsPage config={config} token={token} /> : null}
+          {settingsVisited ? <SettingsPage config={config} /> : null}
         </section>
         <footer className="app-footer">
           <nav aria-label="Project links">

@@ -158,3 +158,42 @@ describe("admin area", () => {
     expect(await response.json()).toMatchObject({ status: 503 });
   });
 });
+
+describe("session cookie", () => {
+  it("authorizes a same-origin write from the session cookie", async () => {
+    const env = createAuthEnv();
+    const token = await mintToken(env, "member");
+    const request = new Request("https://short.example/shorten", {
+      method: "POST",
+      headers: { cookie: `shorten_url_pat=${token}`, origin: "https://short.example" },
+      body: "{}",
+    });
+    expect(await authorizeRequest(request, env)).toEqual({ ok: true });
+  });
+
+  it("refuses a cookie-authenticated write from another origin", async () => {
+    const env = createAuthEnv();
+    const token = await mintToken(env, "member");
+    const request = new Request("https://short.example/shorten", {
+      method: "POST",
+      headers: { cookie: `shorten_url_pat=${token}`, origin: "https://attacker.example" },
+      body: "{}",
+    });
+    expect(await authorizeRequest(request, env)).toMatchObject({
+      ok: false,
+      status: 403,
+      reason: "origin_denied",
+    });
+  });
+
+  it("lets an explicit Bearer header take precedence over the cookie", async () => {
+    const env = createAuthEnv();
+    const token = await mintToken(env, "member");
+    const request = new Request("https://short.example/shorten", {
+      method: "POST",
+      headers: { cookie: `shorten_url_pat=${token}`, authorization: "Bearer pat.invalid" },
+      body: "{}",
+    });
+    expect(await authorizeRequest(request, env)).toMatchObject({ ok: false, status: 401 });
+  });
+});

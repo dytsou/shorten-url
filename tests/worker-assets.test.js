@@ -70,7 +70,10 @@ describe("Worker-hosted frontend assets", () => {
     const assets = createAssets();
     const worker = createHandler();
 
-    const response = await worker(request("/"), createEnvironment(assets));
+    const response = await worker(
+      request("/", { headers: memberHeaders() }),
+      createEnvironment(assets)
+    );
 
     expect(response.status).toBe(200);
     expect(await response.text()).toContain("worker shell");
@@ -292,7 +295,7 @@ describe("Worker-hosted frontend assets", () => {
 
   it("returns a controlled failure when the asset binding is unavailable", async () => {
     const worker = createHandler();
-    const response = await worker(request("/"), createEnvironment());
+    const response = await worker(request("/", { headers: memberHeaders() }), createEnvironment());
 
     expect(response.status).toBe(503);
     expect(await response.text()).toBe("Frontend assets are unavailable");

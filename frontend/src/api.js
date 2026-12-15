@@ -174,13 +174,12 @@ async function readResponseBody(response) {
 
 export async function requestJson(
   url,
-  { fetchImpl = globalThis.fetch, method = "GET", body, token } = {}
+  { fetchImpl = globalThis.fetch, method = "GET", body } = {}
 ) {
   if (typeof fetchImpl !== "function") throw new Error("Fetch is not available");
 
   const headers = { Accept: "application/json" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
-  if (token) headers.Authorization = `Bearer ${token}`;
 
   const response = await fetchImpl(url, {
     method,
@@ -198,14 +197,13 @@ export async function requestJson(
   return responseBody;
 }
 
-export async function shortenUrl({ url, customSlug }, config, token, fetchImpl = globalThis.fetch) {
+export async function shortenUrl({ url, customSlug }, config, fetchImpl = globalThis.fetch) {
   const payload = { url: url.trim() };
   if (customSlug?.trim()) payload.custom_slug = customSlug.trim();
 
   const result = await requestJson(workerUrl(config.shortenApiPath, config), {
     fetchImpl,
     method: "POST",
-    token,
     body: payload,
   });
   if (typeof result?.short_url !== "string" || !result.short_url) {
@@ -214,24 +212,18 @@ export async function shortenUrl({ url, customSlug }, config, token, fetchImpl =
   return result.short_url;
 }
 
-export async function loadSettings(config, token, fetchImpl = globalThis.fetch) {
-  const flags = await requestJson(settingsApiUrl("/flags", config), { fetchImpl, token });
+export async function loadSettings(config, fetchImpl = globalThis.fetch) {
+  const flags = await requestJson(settingsApiUrl("/flags", config), { fetchImpl });
   const flag = Array.isArray(flags?.flags)
     ? flags.flags.find((candidate) => candidate?.key === "shorten-routing") || null
     : null;
   return { flag };
 }
 
-export async function createShorteningFlag(
-  definition,
-  config,
-  token,
-  fetchImpl = globalThis.fetch
-) {
+export async function createShorteningFlag(definition, config, fetchImpl = globalThis.fetch) {
   return requestJson(settingsApiUrl("/flag", config), {
     fetchImpl,
     method: "POST",
-    token,
     body: definition,
   });
 }
@@ -240,13 +232,11 @@ export async function updateShorteningFlag(
   definition,
   expectedUpdatedAt,
   config,
-  token,
   fetchImpl = globalThis.fetch
 ) {
   return requestJson(settingsApiUrl("/flag/shorten-routing", config), {
     fetchImpl,
     method: "PUT",
-    token,
     body: { ...definition, expectedUpdatedAt },
   });
 }
@@ -254,13 +244,11 @@ export async function updateShorteningFlag(
 export async function publishShorteningFlag(
   expectedUpdatedAt,
   config,
-  token,
   fetchImpl = globalThis.fetch
 ) {
   return requestJson(settingsApiUrl("/flag/shorten-routing/publish", config), {
     fetchImpl,
     method: "POST",
-    token,
     body: { expectedUpdatedAt },
   });
 }

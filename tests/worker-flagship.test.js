@@ -1,9 +1,13 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { bearerHeaders, createAuthEnv, mintToken } from "./mocks/pattern-tokens.js";
 
 let exampleWorker;
+const authEnv = createAuthEnv();
+let memberToken;
 
 function env() {
   return {
+    ...authEnv,
     LINKS: { get: vi.fn(), put: vi.fn() },
     FLAGS: {
       getObjectDetails: vi.fn().mockResolvedValue({
@@ -17,7 +21,7 @@ function env() {
 }
 
 function request(url, country = "SG") {
-  const result = new Request(url);
+  const result = new Request(url, { headers: bearerHeaders(memberToken) });
   Object.defineProperty(result, "cf", { value: { country } });
   return result;
 }
@@ -25,6 +29,7 @@ function request(url, country = "SG") {
 describe("Worker entrypoint parity", () => {
   beforeAll(async () => {
     ({ default: exampleWorker } = await import("../src/worker.example.js"));
+    memberToken = await mintToken(authEnv, "member");
   });
 
   it("routes the example root page through one Flagship evaluation", async () => {
@@ -62,6 +67,13 @@ describe("Worker entrypoint parity", () => {
     const response = await exampleWorker.fetch(request("https://short.example/abc"), workerEnv);
     expect(response.status).toBe(302);
     expect(response.headers.get("location")).toBe("https://destination.example/");
+    expect(workerEnv.FLAGS.getObjectDetails).not.toHaveBeenCalled();
+  });
+  it("sends anonymous visitors to the PAT login page before any Flagship evaluation", async () => {
+    const workerEnv = env();
+    const response = await exampleWorker.fetch(new Request("https://short.example/"), workerEnv);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe("https://short.example/auth?next=%2F");
     expect(workerEnv.FLAGS.getObjectDetails).not.toHaveBeenCalled();
   });
 });
