@@ -1,22 +1,11 @@
-import { createFlagRoutes } from '../features/flagship/handler/routes.ts'
-import {
-  createFlagshipAdapter,
-  type FlagshipAdapter,
-} from '../features/flagship/service/index.ts'
-import { createRoutingSwitches } from '../features/routing-switches/service/switches.ts'
-import { createShortener } from '../features/shorten/service/index.ts'
-import {
-  APP_GRANT,
-  type AuthResult,
-  authorizeRequest,
-} from '../middleware/auth.ts'
-import { endpointsFromFrontend } from '../shared/endpoints.ts'
+import type { FlagshipAdapter } from '../features/flagship/service/index.ts'
 import { createRuntimeConfig } from '../shared/runtime-config.ts'
 import type {
   ConfigOverrides,
   RuntimeConfig,
   WorkerEnv,
 } from '../shared/types.ts'
+import { createRouteContext } from './context.ts'
 import { handleEarlyRequest } from './early.ts'
 import { handlePageRequest } from './page.ts'
 
@@ -43,60 +32,14 @@ export function createWorkerHandler({
     request: Request,
     env: WorkerEnv = {},
   ): Promise<Response> {
-    const config: RuntimeConfig =
-      fixedConfig || createRuntimeConfig(env, configOverrides)
-    const requestURL = new URL(request.url)
-    const endpoints = endpointsFromFrontend(config.frontend)
-    const homePath = config.frontend.homePath || '/'
-    const shortenPath = config.frontend.shortenPath || homePath
-    const authorize = (authorizedRequest: Request): Promise<AuthResult> =>
-      authorizeRequest(
-        authorizedRequest,
-        env,
-        new URL(authorizedRequest.url).pathname === shortenPath
-          ? APP_GRANT
-          : undefined,
-      )
-    const shortener = createShortener({
-      worker: {
-        ...config.worker,
-        safe_browsing_api_key:
-          env.SAFE_BROWSING_API_KEY ?? config.worker.safe_browsing_api_key,
-      },
-      endpoints,
-      kv: env.LINKS as KVNamespace,
-      routingSwitches: createRoutingSwitches({ env }),
-    })
-    const adapter = flagshipAdapter || createFlagshipAdapter(env)
-    const flagRoutes = createFlagRoutes({
-      prefix: '/settings',
-      shorteningPath: homePath,
-      shortener,
-      adapter,
-      authorize,
-    })
-
-    const earlyResponse = await handleEarlyRequest({
-      shortenPath,
+    const ctx = createRouteContext({
       request,
-      requestURL,
       env,
-      shortener,
-      flagRoutes,
-      flagshipAdapter: adapter,
-      authorize,
-      homePath,
-      worker: config.worker,
+      config: fixedConfig || createRuntimeConfig(env, configOverrides),
+      flagshipAdapter,
     })
+    const earlyResponse = await handleEarlyRequest(ctx)
     if (earlyResponse) return earlyResponse
-    return handlePageRequest({
-      shortenPath,
-      request,
-      requestURL,
-      env,
-      shortener,
-      flagRoutes,
-      homePath,
-    })
+    return handlePageRequest(ctx)
   }
 }
