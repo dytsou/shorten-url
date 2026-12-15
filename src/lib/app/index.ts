@@ -28,8 +28,7 @@ export type WorkerHandler = (
 /**
  * Compose the shared Worker request handler.
  *
- * Entrypoints provide only configuration overrides; route behavior lives here
- * so the production and example Workers cannot silently diverge.
+ * Entrypoints provide only configuration overrides; route behavior lives here.
  */
 export function createWorkerHandler({
   config: fixedConfig,
@@ -68,11 +67,12 @@ export function createWorkerHandler({
       kv: env.LINKS as KVNamespace,
       routingSwitches: createRoutingSwitches({ env }),
     })
+    const adapter = flagshipAdapter || createFlagshipAdapter(env)
     const flagRoutes = createFlagRoutes({
       prefix: '/settings',
       shorteningPath: homePath,
       shortener,
-      adapter: flagshipAdapter || createFlagshipAdapter(env),
+      adapter,
       authorize,
     })
 
@@ -83,6 +83,7 @@ export function createWorkerHandler({
       env,
       shortener,
       flagRoutes,
+      flagshipAdapter: adapter,
       authorize,
       homePath,
       worker: config.worker,

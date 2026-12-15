@@ -35,6 +35,11 @@ export interface RoutingSwitches {
   isOn(kind: string): Promise<boolean>
 }
 
+export interface SwitchFlagStore {
+  listFlags(): Promise<unknown>
+  upsertProviderFlag(key: string, body: unknown): Promise<unknown>
+}
+
 export function switchProviderFlag(
   kind: SwitchKind,
   forceFallback: boolean,

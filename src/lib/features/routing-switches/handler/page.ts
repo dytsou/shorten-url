@@ -3,27 +3,19 @@ import {
   type Grant,
   LOGIN_PATH,
 } from '../../../middleware/auth.ts'
+import { flagshipPagePath, linksPagePath } from '../../../shared/paths.ts'
 import type { WorkerEnv } from '../../../shared/types.ts'
-import {
-  createFlagshipAdapter,
-  type FlagshipAdapter,
-} from '../../flagship/service/index.ts'
-import { linksPagePath } from '../../links/handler/index.ts'
 import {
   isSwitchKind,
   ROUTING_SWITCHES,
   SWITCH_KINDS,
 } from '../domain/switches.ts'
 import {
+  type SwitchFlagStore,
   switchIsForcedToFallback,
   switchProviderFlag,
 } from '../service/switches.ts'
 import { pageHtml, type SwitchRow } from '../view/html.ts'
-
-export function flagshipPagePath(homePath = '/'): string {
-  const base = String(homePath || '/').replace(/\/+$/, '')
-  return `${base}/flagship`
-}
 
 export const READ_GRANT: Grant = { method: 'GET', path: '/settings/api/flags' }
 
@@ -54,7 +46,7 @@ export function statusFor(error: unknown): number {
 }
 
 export interface PageContext {
-  adapter: FlagshipAdapter
+  adapter: SwitchFlagStore
   page: string
   homePath: string
 }
@@ -95,10 +87,7 @@ export async function renderPage(
 export async function handleFlagshipPage(
   request: Request,
   env: WorkerEnv,
-  {
-    adapter = createFlagshipAdapter(env),
-    homePath = '/',
-  }: { adapter?: FlagshipAdapter; homePath?: string } = {},
+  { adapter, homePath = '/' }: { adapter: SwitchFlagStore; homePath?: string },
 ): Promise<Response> {
   const url = new URL(request.url)
   const path = url.pathname
