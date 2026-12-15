@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createRuntimeConfig } from '../src/lib/runtime-config.ts'
+import { createRuntimeConfig } from '../src/lib/shared/runtime-config.ts'
 
 describe('tracked Worker runtime', () => {
   it('loads the canonical entrypoint without injected global config', async () => {

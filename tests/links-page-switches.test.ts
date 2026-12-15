@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { handleLinksPage } from '../src/lib/links-page/index.ts'
-import { createRuntimeConfig } from '../src/lib/runtime-config.ts'
 import {
   encodeRulesValue,
   encodeSplitValue,
-} from '../src/lib/split-links/index.ts'
-import type { WorkerEnv } from '../src/lib/types.ts'
+} from '../src/lib/features/links/domain/index.ts'
+import { handleLinksPage } from '../src/lib/features/links/handler/index.ts'
+import { createRuntimeConfig } from '../src/lib/shared/runtime-config.ts'
+import type { WorkerEnv } from '../src/lib/shared/types.ts'
 import { createLinksKv } from './mocks/links-kv.ts'
 import { createAuthEnv, mintToken } from './mocks/pattern-tokens.ts'
 

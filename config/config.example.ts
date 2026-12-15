@@ -6,7 +6,7 @@
  * The actual config.ts file should be added to .gitignore to keep your secrets safe.
  */
 
-import type { ConfigOverrides } from '../src/lib/types.ts'
+import type { ConfigOverrides } from '../src/lib/shared/types.ts'
 
 interface SecurityConfig {
   rate_limit: number

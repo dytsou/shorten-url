@@ -11,7 +11,7 @@ import {
   validateIpRules,
   validateSplit,
   validateVariants,
-} from '../src/lib/split-links/index.ts'
+} from '../src/lib/features/links/domain/index.ts'
 
 describe('link values', () => {
   it('reads plain URLs as single destinations', () => {
