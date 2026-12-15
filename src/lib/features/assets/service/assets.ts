@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import type { WorkerEnv } from '../../../shared/types.ts'
 
 const ROOT_ASSET_PATHS = new Set([
@@ -16,7 +17,7 @@ function unavailableResponse(): Response {
   })
 }
 
-function hasUnsafeAssetSegment(pathname: string): boolean {
+const safeAssetSegments = z.string().refine((pathname) => {
   let decoded = pathname
   try {
     for (let index = 0; index < 2; index += 1) {
@@ -25,31 +26,39 @@ function hasUnsafeAssetSegment(pathname: string): boolean {
       decoded = next
     }
   } catch {
-    return true
+    return false
   }
-
-  if (decoded.includes('%') || decoded.includes('\0') || decoded.includes('\\'))
-    return true
+  if (
+    decoded.includes('%') ||
+    decoded.includes('\0') ||
+    decoded.includes('\\')
+  ) {
+    return false
+  }
   return decoded
     .split('/')
     .slice(2)
-    .some(
+    .every(
       (segment) =>
-        !segment ||
-        segment === '.' ||
-        segment === '..' ||
-        segment.startsWith('.'),
+        Boolean(segment) &&
+        segment !== '.' &&
+        segment !== '..' &&
+        !segment.startsWith('.'),
     )
-}
+})
+
+const frontendAssetPath = z
+  .string()
+  .startsWith(ASSET_PREFIX)
+  .refine((candidate) => candidate !== ASSET_PREFIX)
+  .pipe(safeAssetSegments)
 
 export function isFrontendAssetPath(
   pathname: string | null | undefined,
 ): boolean {
   const candidate = String(pathname || '')
   if (ROOT_ASSET_PATHS.has(candidate)) return true
-  if (!candidate.startsWith(ASSET_PREFIX) || candidate === ASSET_PREFIX)
-    return false
-  return !hasUnsafeAssetSegment(candidate)
+  return frontendAssetPath.safeParse(candidate).success
 }
 
 function requestForAsset(request: Request, pathname: string): Request {

@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { isSafeDestination } from '../../../shared/safety.ts'
 import type { FlagshipDetails } from '../../../shared/types.ts'
 import { normalizeCountry, SHORTENING_FLAG_KEY } from '../domain/index.ts'
@@ -46,7 +47,7 @@ export function hasValidProviderDestination(details: FlagshipDetails): boolean {
   return Boolean(
     destination &&
       isSafeDestination(destination) &&
-      typeof details.variant === 'string',
+      z.string().safeParse(details.variant).success,
   )
 }
 

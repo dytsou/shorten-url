@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { ARRAY_OPERATORS, CONTEXT_ATTRIBUTES } from './constants.ts'
 import type {
   ConditionInput,
@@ -10,10 +11,14 @@ export function isObject(value: unknown): value is Obj {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+const countryCode = z
+  .string()
+  .transform((text) => text.trim().toUpperCase())
+  .pipe(z.string().regex(/^[A-Z]{2}$/))
+
 export function normalizeCountry(country: unknown): string | null {
-  if (typeof country !== 'string') return null
-  const normalized = country.trim().toUpperCase()
-  return /^[A-Z]{2}$/.test(normalized) ? normalized : null
+  const parsed = countryCode.safeParse(country)
+  return parsed.success ? parsed.data : null
 }
 
 export function ruleCountries(rule: Obj | null | undefined): unknown[] {

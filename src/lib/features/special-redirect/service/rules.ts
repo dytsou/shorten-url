@@ -1,3 +1,5 @@
+import { z } from 'zod'
+
 const PARAMETER_PATTERN = /:([A-Za-z][A-Za-z0-9_]*)/g
 const PARAMETER_NAME = /^[A-Za-z][A-Za-z0-9_]*$/
 const SAFE_PATH_PARAMETER = '([A-Za-z0-9_-]+)'
@@ -10,62 +12,86 @@ export interface SpecialRedirectRule {
   targetUsesSuffix: boolean
 }
 
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
+const RULES_REQUIRED = 'SPECIAL_REDIRECT_RULES is required'
+const RULES_NOT_EMPTY =
+  'SPECIAL_REDIRECT_RULES must be a non-empty array of [path, url] pairs'
+
+const rulesText = z
+  .string({ error: RULES_REQUIRED })
+  .refine((text) => text.trim() !== '', { error: RULES_REQUIRED })
+
+const ruleEntries = z
+  .array(z.unknown(), { error: RULES_NOT_EMPTY })
+  .min(1, { error: RULES_NOT_EMPTY })
+
+const rulePair = z.tuple([z.string(), z.string()])
+
+const sourcePath = z
+  .string()
+  .refine(
+    (path) =>
+      path.startsWith('/') &&
+      !path.startsWith('//') &&
+      !path.includes('?') &&
+      !path.includes('#'),
+    { error: 'path must be an absolute pathname' },
+  )
+
+const pathSegment = z
+  .string()
+  .refine((segment) => segment !== '' && segment !== '.' && segment !== '..', {
+    error: 'path contains an invalid segment',
+  })
+
+const PARAMETER_MESSAGE = 'has an invalid or duplicate path parameter'
+const parameterNames = z
+  .array(z.string().regex(PARAMETER_NAME, { error: PARAMETER_MESSAGE }))
+  .refine((names) => new Set(names).size === names.length, {
+    error: PARAMETER_MESSAGE,
+  })
 
 function ruleError(ruleIndex: number, message: string): Error {
   return new Error(`Rule ${ruleIndex + 1} ${message}`)
 }
 
-function parseRuleEntries(value: unknown): unknown[] {
-  if (typeof value !== 'string' || !value.trim()) {
-    throw new Error('SPECIAL_REDIRECT_RULES is required')
+function parseOrThrow<T>(
+  schema: z.ZodType<T>,
+  value: unknown,
+  ruleIndex: number,
+): T {
+  const parsed = schema.safeParse(value)
+  if (!parsed.success) {
+    throw ruleError(ruleIndex, parsed.error.issues[0]?.message ?? 'is invalid')
   }
+  return parsed.data
+}
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function parseRuleEntries(value: unknown): unknown[] {
+  parseOrRaise(rulesText, value)
   let entries: unknown
   try {
-    entries = JSON.parse(value)
+    entries = JSON.parse(value as string)
   } catch {
     throw new Error('SPECIAL_REDIRECT_RULES must contain valid JSON')
   }
-  if (!Array.isArray(entries) || entries.length === 0) {
-    throw new Error(
-      'SPECIAL_REDIRECT_RULES must be a non-empty array of [path, url] pairs',
-    )
-  }
-  return entries
+  parseOrRaise(ruleEntries, entries)
+  return entries as unknown[]
 }
 
-function assertPair(entry: unknown, ruleIndex: number): [string, string] {
-  if (
-    !Array.isArray(entry) ||
-    entry.length !== 2 ||
-    entry.some((part) => typeof part !== 'string')
-  ) {
-    throw ruleError(ruleIndex, 'must be a [path, url] pair')
-  }
-  return entry as [string, string]
-}
-
-function assertSourcePath(sourcePath: string, ruleIndex: number): void {
-  if (
-    !sourcePath.startsWith('/') ||
-    sourcePath.startsWith('//') ||
-    sourcePath.includes('?') ||
-    sourcePath.includes('#')
-  ) {
-    throw ruleError(ruleIndex, 'path must be an absolute pathname')
-  }
+function parseOrRaise(schema: z.ZodType, value: unknown): void {
+  const parsed = schema.safeParse(value)
+  if (!parsed.success) throw new Error(parsed.error.issues[0]?.message)
 }
 
 function pathSegments(normalizedPath: string, ruleIndex: number): string[] {
   const segments =
     normalizedPath === '/' ? [] : normalizedPath.slice(1).split('/')
-  if (
-    segments.some((segment) => !segment || segment === '.' || segment === '..')
-  ) {
-    throw ruleError(ruleIndex, 'path contains an invalid segment')
+  for (const segment of segments) {
+    parseOrThrow(pathSegment, segment, ruleIndex)
   }
   return segments
 }
@@ -74,52 +100,65 @@ function compileSourcePattern(
   segments: string[],
   ruleIndex: number,
 ): { patterns: string[]; parameterNames: Set<string> } {
-  const parameterNames = new Set<string>()
-  const patterns = segments.map((segment) => {
-    if (!segment.startsWith(':')) return escapeRegExp(segment)
-    const name = segment.slice(1)
-    if (!PARAMETER_NAME.test(name) || parameterNames.has(name)) {
-      throw ruleError(ruleIndex, 'has an invalid or duplicate path parameter')
-    }
-    parameterNames.add(name)
-    return SAFE_PATH_PARAMETER
-  })
-  return { patterns, parameterNames }
+  const names = segments
+    .filter((segment) => segment.startsWith(':'))
+    .map((segment) => segment.slice(1))
+  parseOrThrow(parameterNames, names, ruleIndex)
+  const patterns = segments.map((segment) =>
+    segment.startsWith(':') ? SAFE_PATH_PARAMETER : escapeRegExp(segment),
+  )
+  return { patterns, parameterNames: new Set(names) }
 }
 
-function assertSafeHttpUrl(sample: string, ruleIndex: number): void {
-  let parsed: URL
-  try {
-    parsed = new URL(sample)
-  } catch {
-    throw ruleError(ruleIndex, 'destination must be an absolute HTTP(S) URL')
-  }
-  if (
-    !['http:', 'https:'].includes(parsed.protocol) ||
-    parsed.username ||
-    parsed.password
-  ) {
-    throw ruleError(ruleIndex, 'destination must be a safe HTTP(S) URL')
-  }
+function destinationSchema(names: Set<string>) {
+  return z.string().superRefine((destination, ctx) => {
+    if (!destination) {
+      ctx.addIssue({ code: 'custom', message: 'destination must be a URL' })
+      return
+    }
+    for (const match of destination.matchAll(PARAMETER_PATTERN)) {
+      const name = match[1]
+      if (!name || !names.has(name)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `destination uses unknown parameter :${name}`,
+        })
+        return
+      }
+    }
+    const sample = destination.replace(PARAMETER_PATTERN, 'sample')
+    let parsed: URL
+    try {
+      parsed = new URL(sample)
+    } catch {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'destination must be an absolute HTTP(S) URL',
+      })
+      return
+    }
+    if (
+      !['http:', 'https:'].includes(parsed.protocol) ||
+      parsed.username ||
+      parsed.password
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'destination must be a safe HTTP(S) URL',
+      })
+    }
+  })
 }
 
 function validateDestination(
   destination: string,
-  parameterNames: Set<string>,
+  names: Set<string>,
   ruleIndex: number,
 ): boolean {
-  if (!destination) throw ruleError(ruleIndex, 'destination must be a URL')
-
+  parseOrThrow(destinationSchema(names), destination, ruleIndex)
   const targetParameters = [...destination.matchAll(PARAMETER_PATTERN)].map(
     (match) => match[1],
   )
-  for (const name of targetParameters) {
-    if (!name || !parameterNames.has(name)) {
-      throw ruleError(ruleIndex, `destination uses unknown parameter :${name}`)
-    }
-  }
-
-  assertSafeHttpUrl(destination.replace(PARAMETER_PATTERN, 'sample'), ruleIndex)
   return targetParameters.includes('suffix')
 }
 
@@ -129,26 +168,21 @@ export function parseSpecialRedirectRules(
   const entries = parseRuleEntries(value)
   const seenPaths = new Set<string>()
   return entries.map((entry: unknown, ruleIndex): SpecialRedirectRule => {
-    const [sourcePath, destination] = assertPair(entry, ruleIndex)
-    assertSourcePath(sourcePath, ruleIndex)
+    const [path, destination] = parseOrThrow(rulePair, entry, ruleIndex)
+    parseOrThrow(sourcePath, path, ruleIndex)
 
-    const normalizedPath =
-      sourcePath === '/' ? '/' : sourcePath.replace(/\/$/, '')
+    const normalizedPath = path === '/' ? '/' : path.replace(/\/$/, '')
     if (seenPaths.has(normalizedPath)) {
       throw ruleError(ruleIndex, `duplicates path ${normalizedPath}`)
     }
     seenPaths.add(normalizedPath)
 
     const segments = pathSegments(normalizedPath, ruleIndex)
-    const { patterns, parameterNames } = compileSourcePattern(
+    const { patterns, parameterNames: names } = compileSourcePattern(
       segments,
       ruleIndex,
     )
-    const targetUsesSuffix = validateDestination(
-      destination,
-      parameterNames,
-      ruleIndex,
-    )
+    const targetUsesSuffix = validateDestination(destination, names, ruleIndex)
     const pathRegex = new RegExp(
       `^/${patterns.join('/')}${segments.length ? '/?' : ''}$`,
     )

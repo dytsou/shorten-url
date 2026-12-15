@@ -1,3 +1,5 @@
+import { z } from 'zod'
+import { isObject } from './normalize.ts'
 import type { FlagDefinition, Obj, ValidationFailure } from './types.ts'
 import { validateFlagDefinition } from './validate.ts'
 
@@ -30,31 +32,35 @@ export function toProviderFlag(definition: unknown): Obj | ValidationFailure {
   }
 }
 
+const providerRollout = z.custom<Obj>(
+  (rollout) =>
+    isObject(rollout) &&
+    Object.keys(rollout).every((field) =>
+      ['percentage', 'attribute'].includes(field),
+    ) &&
+    typeof rollout.percentage === 'number' &&
+    (rollout.attribute === undefined || rollout.attribute === 'targetingKey'),
+)
+
+const providerRule = z.custom<Obj>((rule) => {
+  const item = (rule ?? {}) as Obj
+  const conditions = item.conditions ?? []
+  const rollout = item.rollout
+  return (
+    Array.isArray(conditions) &&
+    (rollout === undefined ||
+      rollout === null ||
+      providerRollout.safeParse(rollout).success)
+  )
+})
+
+const providerRules = z.array(providerRule)
+
 export function fromProviderFlag(flag: unknown): FlagDefinition | null {
   if (!flag || typeof flag !== 'object') return null
   const providerFlag = flag as Obj
-  if (
-    (providerFlag.type && providerFlag.type !== 'json') ||
-    ((providerFlag.rules || []) as unknown[]).some((rule) => {
-      const item = (rule ?? {}) as Obj
-      const conditions = item.conditions ?? []
-      const rollout = item.rollout as Obj | null | undefined
-      const hasUnsupportedRollout =
-        rollout !== undefined &&
-        rollout !== null &&
-        (typeof rollout !== 'object' ||
-          Array.isArray(rollout) ||
-          Object.keys(rollout).some(
-            (field) => !['percentage', 'attribute'].includes(field),
-          ) ||
-          typeof rollout.percentage !== 'number' ||
-          (rollout.attribute !== undefined &&
-            rollout.attribute !== 'targetingKey'))
-      return !Array.isArray(conditions) || hasUnsupportedRollout
-    })
-  ) {
-    return null
-  }
+  if (providerFlag.type && providerFlag.type !== 'json') return null
+  if (!providerRules.safeParse(providerFlag.rules || []).success) return null
   const variants = Object.entries((providerFlag.variations || {}) as Obj).map(
     ([key, value]) => ({
       key,
