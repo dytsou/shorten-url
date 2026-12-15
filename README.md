@@ -96,13 +96,13 @@ The Worker returns short URLs using the request's origin, so configure its publi
 
 ## 🔀 Short link routing
 
-`POST /` can create three kinds of short links. Each can have a `fallback` URL:
+`POST /` can create three kinds of short links:
 
-- **Single** (`mode: "single"`, the default): `url` is the destination.
-- **A/B split** (`mode: "ab"`): `variants` is a list of `{url, weight}` objects. Weights are whole numbers from 1 to 100. A visitor keeps the same destination through a `shorten_url_visitor` cookie.
-- **IP rules** (`mode: "ip"`): `rules` is a list of `{cidr, url}` objects, IPv4 or IPv6, checked in order. The first match wins. Everyone else goes to `url` (the default, and also the fallback).
+- **Single** (`mode: "single"`, the default): `url` is the destination. It has no fallback.
+- **A/B split** (`mode: "ab"`): `variants` is a list of `{url, weight, enabled}` objects. Weights are whole numbers from 1 to 100, and the enabled variants must add up to 100 or less. A visitor keeps the same destination through a `shorten_url_visitor` cookie. The `fallback` URL takes the weight the enabled variants leave unused, so it is required while they add up to less than 100. A variant with `enabled: false` gets no traffic, and its share goes to the fallback.
+- **IP rules** (`mode: "ip"`): `rules` is a list of `{cidr, url, enabled}` objects, IPv4 or IPv6, checked in order. The first enabled match wins. Visitors that match no rule go to `fallback` (or `url`), which is required.
 
-Set `enabled: false` to create a link that is switched off. A disabled link redirects to its `fallback`, or returns 404 when it has none.
+Set `enabled: false` to switch off a whole link. A disabled link of any kind returns 404. `enabled` on a variant or rule defaults to `true`.
 
 Sign in and open `/shorten/links` to create, edit, enable, disable, or delete links without the API. Changes can take about a minute to reach every location.
 

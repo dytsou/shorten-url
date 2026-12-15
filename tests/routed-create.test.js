@@ -48,24 +48,64 @@ describe("creating routed short links with POST /", () => {
     expect([A, B]).toContain(visited.headers.get("location"));
   });
 
-  it("redirects a disabled link to its fallback", async () => {
+  it("sends the share the destinations leave unused to the fallback", async () => {
+    const { env, worker, headers } = await setup();
+    await worker(
+      create(headers, {
+        mode: "ab",
+        custom_slug: "rest",
+        variants: [{ url: A, weight: 50 }],
+        fallback: FALLBACK,
+      }),
+      env
+    );
+    const seen = new Set();
+    for (let index = 0; index < 200; index += 1) {
+      seen.add((await worker(visit("/rest"), env)).headers.get("location"));
+    }
+    expect(seen).toEqual(new Set([A, FALLBACK]));
+  });
+
+  it("gives a turned-off destination no traffic and its share to the fallback", async () => {
+    const { env, worker, headers } = await setup();
+    await worker(
+      create(headers, {
+        mode: "ab",
+        custom_slug: "partial",
+        variants: [
+          { url: A, weight: 50 },
+          { url: B, weight: 50, enabled: false },
+        ],
+        fallback: FALLBACK,
+      }),
+      env
+    );
+    const seen = new Set();
+    for (let index = 0; index < 200; index += 1) {
+      seen.add((await worker(visit("/partial"), env)).headers.get("location"));
+    }
+    expect(seen).toEqual(new Set([A, FALLBACK]));
+  });
+
+  it("returns 404 for a disabled A/B link even when it has a fallback", async () => {
     const { env, worker, headers } = await setup();
     await worker(
       create(headers, {
         mode: "ab",
         custom_slug: "paused",
-        variants: [{ url: A, weight: 100 }],
+        variants: [
+          { url: A, weight: 50 },
+          { url: B, weight: 50 },
+        ],
         enabled: false,
         fallback: FALLBACK,
       }),
       env
     );
-    const visited = await worker(visit("/paused"), env);
-    expect(visited.status).toBe(302);
-    expect(visited.headers.get("location")).toBe(FALLBACK);
+    expect((await worker(visit("/paused"), env)).status).toBe(404);
   });
 
-  it("returns 404 for a disabled link with no fallback", async () => {
+  it("returns 404 for a disabled single link", async () => {
     const { env, worker, headers } = await setup();
     const created = await worker(
       create(headers, { mode: "single", custom_slug: "off", url: A, enabled: false }),
@@ -93,8 +133,51 @@ describe("creating routed short links with POST /", () => {
     expect(other.headers.get("location")).toBe(FALLBACK);
   });
 
+  it("skips a turned-off IP rule and returns 404 for a disabled IP link", async () => {
+    const { env, worker, headers } = await setup();
+    await worker(
+      create(headers, {
+        mode: "ip",
+        custom_slug: "skip",
+        rules: [{ cidr: "203.0.113.0/24", url: "https://vip.example/", enabled: false }],
+        url: FALLBACK,
+      }),
+      env
+    );
+    const skipped = await worker(visit("/skip", { "cf-connecting-ip": "203.0.113.9" }), env);
+    expect(skipped.headers.get("location")).toBe(FALLBACK);
+
+    await worker(
+      create(headers, {
+        mode: "ip",
+        custom_slug: "closed",
+        rules: [{ cidr: "203.0.113.0/24", url: "https://vip.example/" }],
+        url: FALLBACK,
+        enabled: false,
+      }),
+      env
+    );
+    expect((await worker(visit("/closed"), env)).status).toBe(404);
+  });
+
   it.each([
-    ["weight out of range", { mode: "ab", variants: [{ url: A, weight: 0 }] }],
+    ["weight out of range", { mode: "ab", variants: [{ url: A, weight: 0 }], fallback: FALLBACK }],
+    [
+      "weights that total over 100",
+      {
+        mode: "ab",
+        variants: [
+          { url: A, weight: 60 },
+          { url: B, weight: 50 },
+        ],
+        fallback: FALLBACK,
+      },
+    ],
+    [
+      "A/B split leaving weight to a missing fallback",
+      { mode: "ab", variants: [{ url: A, weight: 50 }] },
+    ],
+    ["single destination with a fallback", { mode: "single", url: A, fallback: FALLBACK }],
     ["unknown mode", { mode: "geo", url: A }],
     ["IP rule without a range", { mode: "ip", rules: [{ url: A }], url: FALLBACK }],
   ])("rejects %s with 400", async (_name, body) => {
@@ -111,7 +194,10 @@ describe("no limit on destinations or IP rules", () => {
       url: `https://v${index}.example/`,
       weight: 10,
     }));
-    const split = await worker(create(headers, { mode: "ab", custom_slug: "many", variants }), env);
+    const split = await worker(
+      create(headers, { mode: "ab", custom_slug: "many", variants, fallback: FALLBACK }),
+      env
+    );
     expect(split.status).toBe(201);
 
     const rules = Array.from({ length: 8 }, (_, index) => ({

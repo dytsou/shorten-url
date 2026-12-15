@@ -250,11 +250,11 @@ components:
         enabled:
           type: boolean
           default: true
-          description: Set to false to create a disabled link. It redirects to `fallback`, or returns 404.
+          description: Set to false to switch off the whole link. A disabled link returns 404.
         fallback:
           type: string
           format: uri
-          description: Destination used when the link is disabled. For `ip` mode, also the default.
+          description: Required for `ab` while the enabled variants leave weight unused, and for `ip` as the default for visitors that match no enabled rule. Not used by `single`.
         variants:
           type: array
           items:
@@ -268,6 +268,10 @@ components:
                 type: integer
                 minimum: 1
                 maximum: 100
+              enabled:
+                type: boolean
+                default: true
+                description: Set to false to take this destination out of rotation. Its share goes to `fallback`.
         rules:
           type: array
           items:
@@ -280,6 +284,10 @@ components:
               url:
                 type: string
                 format: uri
+              enabled:
+                type: boolean
+                default: true
+                description: Set to false to skip this rule. Visitors fall through to later rules or `fallback`.
         url:
           type: string
           format: uri

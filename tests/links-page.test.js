@@ -89,19 +89,49 @@ describe("short-link management page", () => {
         intent: "create",
         key: "campaign",
         mode: "ab",
-        url: [A, B],
-        weight: ["70", "30"],
+        url: [A],
+        weight: ["70"],
+        fallback: B,
       }),
       env
     );
     expect(JSON.parse(await env.LINKS.get("campaign"))).toEqual({
       kind: "split",
-      variants: [
-        { url: A, weight: 70 },
-        { url: B, weight: 30 },
-      ],
+      variants: [{ url: A, weight: 70, enabled: true }],
+      fallback: B,
       enabled: true,
     });
+  });
+
+  it("turns off a destination from the form", async () => {
+    const { env, cookie } = await session();
+    await run(
+      save(cookie, {
+        intent: "create",
+        key: "paused-b",
+        mode: "ab",
+        url: [A, B],
+        weight: ["50", "30"],
+        variant_off: "1",
+        fallback: "https://c.example/",
+      }),
+      env
+    );
+    expect(JSON.parse(await env.LINKS.get("paused-b")).variants).toEqual([
+      { url: A, weight: 50, enabled: true },
+      { url: B, weight: 30, enabled: false },
+    ]);
+  });
+
+  it("requires a fallback while weight is left over", async () => {
+    const { env, cookie } = await session();
+    const response = await run(
+      save(cookie, { intent: "create", key: "no-fallback", mode: "ab", url: A, weight: "50" }),
+      env
+    );
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain("A/B links need a fallback destination");
+    expect(await env.LINKS.get("no-fallback")).toBeNull();
   });
 
   it("creates IP rules with a default", async () => {
@@ -119,7 +149,7 @@ describe("short-link management page", () => {
     );
     expect(JSON.parse(await env.LINKS.get("vip"))).toEqual({
       kind: "rules",
-      rules: [{ cidr: "203.0.113.0/24", url: "https://vip.example/" }],
+      rules: [{ cidr: "203.0.113.0/24", url: "https://vip.example/", enabled: true }],
       fallback: A,
       enabled: true,
     });
@@ -156,8 +186,9 @@ describe("short-link management page", () => {
         intent: "update",
         key: "promo",
         mode: "ab",
-        url: [A, B],
-        weight: ["50", "50"],
+        url: [A],
+        weight: ["50"],
+        fallback: B,
       }),
       env
     );

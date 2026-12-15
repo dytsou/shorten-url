@@ -6,7 +6,9 @@ import {
   matchIpRule,
   parseLinkValue,
   pickVariant,
+  splitBuckets,
   validateIpRules,
+  validateSplit,
   validateVariants,
 } from "../src/lib/split-links.js";
 
@@ -16,7 +18,6 @@ describe("link values", () => {
       type: "single",
       url: "https://a.example/",
       enabled: true,
-      fallback: null,
     });
   });
 
@@ -33,10 +34,24 @@ describe("link values", () => {
     expect(parseLinkValue(rules)).toMatchObject({ type: "rules", fallback: "https://a.example/" });
   });
 
-  it("keeps a single destination as a plain URL", () => {
-    expect(encodeSplitValue([{ url: "https://a.example/", weight: 100 }])).toBe(
-      "https://a.example/"
+  it("keeps the fallback on a split even when only one destination is listed", () => {
+    const value = encodeSplitValue(
+      [{ url: "https://a.example/", weight: 50 }],
+      true,
+      "https://b.example/"
     );
+    expect(parseLinkValue(value)).toMatchObject({
+      type: "split",
+      fallback: "https://b.example/",
+    });
+  });
+
+  it("reads turned-off destinations and rules as disabled", () => {
+    const split = encodeSplitValue([
+      { url: "https://a.example/", weight: 50 },
+      { url: "https://b.example/", weight: 50, enabled: false },
+    ]);
+    expect(parseLinkValue(split).variants.map((variant) => variant.enabled)).toEqual([true, false]);
   });
 
   it("treats malformed JSON as a plain value", () => {
@@ -44,7 +59,6 @@ describe("link values", () => {
       type: "single",
       url: "{not json",
       enabled: true,
-      fallback: null,
     });
   });
 });
@@ -64,13 +78,14 @@ describe("IP matching", () => {
     expect(ipMatches(ip, cidr)).toBe(expected);
   });
 
-  it("uses the first matching rule and falls back otherwise", () => {
+  it("uses the first enabled matching rule and falls back otherwise", () => {
     const rules = [
-      { cidr: "203.0.113.0/24", url: "https://vip.example/" },
-      { cidr: "203.0.0.0/16", url: "https://broad.example/" },
+      { cidr: "203.0.113.0/24", url: "https://vip.example/", enabled: false },
+      { cidr: "203.0.113.0/24", url: "https://second.example/", enabled: true },
+      { cidr: "203.0.0.0/16", url: "https://broad.example/", enabled: true },
     ];
     expect(matchIpRule(rules, "https://default.example/", "203.0.113.7")).toBe(
-      "https://vip.example/"
+      "https://second.example/"
     );
     expect(matchIpRule(rules, "https://default.example/", "203.0.9.9")).toBe(
       "https://broad.example/"
@@ -104,10 +119,54 @@ describe("validation", () => {
     expect(result).toEqual({
       ok: true,
       variants: [
-        { url: "https://a.example/", weight: 50 },
-        { url: "https://b.example/", weight: 50 },
+        { url: "https://a.example/", weight: 50, enabled: true },
+        { url: "https://b.example/", weight: 50, enabled: true },
       ],
     });
+  });
+
+  it("rejects enabled weights that add up to more than 100", () => {
+    const result = validateVariants([
+      { url: "https://a.example/", weight: "60" },
+      { url: "https://b.example/", weight: "50" },
+    ]);
+    expect(result.ok).toBe(false);
+    expect(result.errors.join(" ")).toContain("add up to 110");
+  });
+
+  it("does not count turned-off destinations toward the 100 total", () => {
+    const result = validateVariants([
+      { url: "https://a.example/", weight: "60", enabled: false },
+      { url: "https://b.example/", weight: "50" },
+    ]);
+    expect(result.ok).toBe(true);
+  });
+
+  it("requires a fallback only while weight is left over", () => {
+    expect(validateSplit([{ url: "https://a.example/", weight: "50" }], "").ok).toBe(false);
+    expect(validateSplit([{ url: "https://a.example/", weight: "100" }], "").ok).toBe(true);
+    expect(
+      validateSplit([{ url: "https://a.example/", weight: "50" }], "https://b.example/")
+    ).toEqual({
+      ok: true,
+      variants: [{ url: "https://a.example/", weight: 50, enabled: true }],
+      fallback: "https://b.example/",
+    });
+  });
+
+  it("gives the fallback the weight the enabled destinations leave unused", () => {
+    expect(
+      splitBuckets(
+        [
+          { url: "https://a.example/", weight: 50, enabled: true },
+          { url: "https://b.example/", weight: 30, enabled: false },
+        ],
+        "https://fallback.example/"
+      )
+    ).toEqual([
+      { url: "https://a.example/", weight: 50, enabled: true },
+      { url: "https://fallback.example/", weight: 50 },
+    ]);
   });
 
   it("rejects invalid IP ranges and requires a default", () => {

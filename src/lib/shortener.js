@@ -15,8 +15,9 @@ import {
   pickVariant,
   readCookie,
   singleLink,
+  splitBuckets,
   validateIpRules,
-  validateVariants,
+  validateSplit,
   visitorCookie,
 } from "./split-links.js";
 
@@ -57,30 +58,32 @@ export function createShortener({ worker, endpoints, kv }) {
   async function validateShortenPayload(body, request) {
     const mode = body.mode ?? "single";
     const enabled = body.enabled !== false;
-    const fallbackCheck = validateFallback(body.fallback);
-    if (!fallbackCheck.ok) {
-      return { error: await errorResponse(fallbackCheck.errors.join(" "), 400, request) };
-    }
-    const fallback = fallbackCheck.fallback;
 
     if (mode === "ab") {
       const slug = await validateCustomSlug(body.custom_slug || null, request);
       if (slug.error) return slug;
-      const checked = validateVariants(Array.isArray(body.variants) ? body.variants : []);
+      const checked = validateSplit(
+        Array.isArray(body.variants) ? body.variants : [],
+        body.fallback
+      );
       if (!checked.ok)
         return { error: await errorResponse(checked.errors.join(" "), 400, request) };
       return {
         customSlug: slug.customSlug,
-        routedValue: encodeSplitValue(checked.variants, enabled, fallback),
+        routedValue: encodeSplitValue(checked.variants, enabled, checked.fallback),
       };
     }
 
     if (mode === "ip") {
       const slug = await validateCustomSlug(body.custom_slug || null, request);
       if (slug.error) return slug;
+      const fallbackCheck = validateFallback(body.fallback);
+      if (!fallbackCheck.ok) {
+        return { error: await errorResponse(fallbackCheck.errors.join(" "), 400, request) };
+      }
       const checked = validateIpRules(
         Array.isArray(body.rules) ? body.rules : [],
-        fallback ?? body.url
+        fallbackCheck.fallback ?? body.url
       );
       if (!checked.ok)
         return { error: await errorResponse(checked.errors.join(" "), 400, request) };
@@ -93,6 +96,15 @@ export function createShortener({ worker, endpoints, kv }) {
     if (mode !== "single") {
       return { error: await errorResponse("Unknown mode. Use single, ab, or ip.", 400, request) };
     }
+    if (body.fallback) {
+      return {
+        error: await errorResponse(
+          "Single destinations have no fallback. A disabled link returns 404.",
+          400,
+          request
+        ),
+      };
+    }
 
     const longUrl = body.url;
     if (!longUrl) return { error: await errorResponse("URL is required", 400, request) };
@@ -102,10 +114,10 @@ export function createShortener({ worker, endpoints, kv }) {
 
     const slug = await validateCustomSlug(body.custom_slug || null, request);
     if (slug.error) return slug;
-    if (!enabled || fallback) {
+    if (!enabled) {
       return {
         customSlug: slug.customSlug,
-        routedValue: encodeLinkValue(singleLink(longUrl, enabled, fallback)),
+        routedValue: encodeLinkValue(singleLink(longUrl, false)),
       };
     }
     return { longUrl, customSlug: slug.customSlug };
@@ -166,20 +178,18 @@ export function createShortener({ worker, endpoints, kv }) {
 
       const link = parseLinkValue(value);
       if (!link.enabled) {
-        if (!link.fallback) {
-          log("info", "redirect.disabled", { key });
-          return notFound();
-        }
-        log("info", "redirect.fallback", { key });
-        return redirectResponse(link.fallback, null);
+        log("info", "redirect.disabled", { key });
+        return notFound();
       }
       let setCookie = null;
       let destination;
       if (link.type === "split") {
+        const buckets = splitBuckets(link.variants, link.fallback);
+        if (buckets.length === 0) return notFound();
         const existingVisitor = readCookie(request, VISITOR_COOKIE);
         const visitorId = existingVisitor ?? crypto.randomUUID();
         if (!existingVisitor) setCookie = visitorCookie(visitorId);
-        destination = await pickVariant(link.variants, key, visitorId);
+        destination = await pickVariant(buckets, key, visitorId);
       } else if (link.type === "rules") {
         destination = matchIpRule(link.rules, link.fallback, clientIp(request));
       } else {

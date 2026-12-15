@@ -3,16 +3,17 @@ import { html } from "hono/html";
 import { HtmlEscapedCallbackPhase, resolveCallback } from "hono/utils/html";
 import { randomString, sha512 } from "./crypto.js";
 import { LOGIN_PATH, authorizeRequest } from "./auth.js";
-import { isValidCustomSlug } from "./validate.js";
+import { isValidCustomSlug, isValidUrl } from "./validate.js";
 import {
+  MAX_WEIGHT,
   encodeLinkValue,
   encodeRulesValue,
   encodeSplitValue,
+  fallbackWeight,
   parseLinkValue,
   singleLink,
-  validateFallback,
   validateIpRules,
-  validateVariants,
+  validateSplit,
 } from "./split-links.js";
 
 export function linksPagePath(homePath = "/") {
@@ -133,13 +134,45 @@ const card = css`
   }
 `;
 
-const row = css`
+const columns = css`
   display: flex;
   gap: 8px;
+  align-items: center;
   margin-bottom: 8px;
-  & input {
-    flex: 1;
+`;
+
+const columnHead = css`
+  display: flex;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: #6b6b65;
+  margin-bottom: 4px;
+  @media (prefers-color-scheme: dark) {
+    color: #a4a49c;
   }
+`;
+
+const grow = css`
+  flex: 1;
+  min-width: 0;
+`;
+
+const weightCol = css`
+  flex: 0 0 7rem;
+  width: 7rem;
+`;
+
+const offCol = css`
+  flex: 0 0 3.5rem;
+  width: 3.5rem;
+`;
+
+const offToggle = css`
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  font-weight: 400;
 `;
 
 const muted = css`
@@ -225,6 +258,20 @@ const linkForm = css`
 
 const lineBreak = html`<br />`;
 
+const fallbackScript = html`<script>
+  (() => {
+    const form = document.getElementById("link-form");
+    const remaining = document.getElementById("fallback-weight");
+    form.addEventListener("input", () => {
+      const total = [...form.querySelectorAll("[data-variant]")].reduce((sum, row) => {
+        if (row.querySelector('input[name="variant_off"]').checked) return sum;
+        return sum + (Number(row.querySelector('input[name="weight"]').value) || 0);
+      }, 0);
+      remaining.textContent = String(100 - total);
+    });
+  })();
+</script>`;
+
 function redirect(location) {
   return new Response(null, { status: 303, headers: { Location: location } });
 }
@@ -233,11 +280,8 @@ function blankDraft() {
   return {
     mode: "ab",
     key: "",
-    variants: [
-      { url: "", weight: "50" },
-      { url: "", weight: "50" },
-    ],
-    rules: [{ cidr: "", url: "" }],
+    variants: [{ url: "", weight: "50", enabled: true }],
+    rules: [{ cidr: "", url: "", enabled: true }],
     fallback: "",
   };
 }
@@ -248,21 +292,21 @@ function draftFromLink(key, value) {
   draft.key = key;
   if (link.type === "single") {
     draft.mode = "single";
-    draft.variants = [{ url: link.url, weight: "100" }];
+    draft.variants = [{ url: link.url, weight: "100", enabled: true }];
   } else if (link.type === "split") {
     draft.mode = "ab";
     draft.variants = link.variants.map((variant) => ({
       url: variant.url,
       weight: String(variant.weight),
+      enabled: variant.enabled,
     }));
   } else {
     draft.mode = "rules";
     draft.rules = link.rules.length
-      ? link.rules.map((rule) => ({ cidr: rule.cidr, url: rule.url }))
-      : [{ cidr: "", url: "" }];
-    draft.fallback = link.fallback;
+      ? link.rules.map((rule) => ({ cidr: rule.cidr, url: rule.url, enabled: rule.enabled }))
+      : [{ cidr: "", url: "", enabled: true }];
   }
-  if (link.type !== "rules") draft.fallback = link.fallback ?? "";
+  if (link.type !== "single") draft.fallback = link.fallback ?? "";
   return draft;
 }
 
@@ -271,6 +315,8 @@ function readDraft(form) {
   const weights = form.getAll("weight").map((value) => String(value).trim());
   const cidrs = form.getAll("cidr").map((value) => String(value).trim());
   const ruleUrls = form.getAll("rule_url").map((value) => String(value).trim());
+  const variantOff = new Set(form.getAll("variant_off").map(String));
+  const ruleOff = new Set(form.getAll("rule_off").map(String));
   const variantCount = Math.max(urls.length, weights.length, 1);
   const ruleCount = Math.max(cidrs.length, ruleUrls.length, 1);
   return {
@@ -279,10 +325,12 @@ function readDraft(form) {
     variants: Array.from({ length: variantCount }, (_, index) => ({
       url: urls[index] ?? "",
       weight: weights[index] ?? "",
+      enabled: !variantOff.has(String(index)),
     })),
     rules: Array.from({ length: ruleCount }, (_, index) => ({
       cidr: cidrs[index] ?? "",
       url: ruleUrls[index] ?? "",
+      enabled: !ruleOff.has(String(index)),
     })),
     fallback: String(
       form.get(String(form.get("mode")) === "rules" ? "ip_fallback" : "fallback") ?? ""
@@ -303,19 +351,23 @@ function describeLink(value) {
     lines = [link.url];
   } else if (link.type === "split") {
     label = "A/B split";
-    const total = link.variants.reduce((sum, variant) => sum + variant.weight, 0);
-    lines = link.variants.map(
-      (variant) =>
-        html`${variant.url}
-          <span class="${muted}">${((variant.weight / total) * 100).toFixed(1)}%</span>`
+    const rest = fallbackWeight(link.variants);
+    lines = link.variants.map((variant) =>
+      variant.enabled
+        ? html`${variant.url} <span class="${muted}">${variant.weight}%</span>`
+        : html`<span class="${muted}">${variant.url} ${variant.weight}% off</span>`
+    );
+    lines.push(
+      html`${link.fallback} <span class="${muted}">${rest > 0 ? `${rest}% rest` : "unused"}</span>`
     );
   } else {
     label = "IP rules";
-    lines = link.rules.map((rule) => html`${rule.cidr} → ${rule.url}`);
+    lines = link.rules.map((rule) =>
+      rule.enabled
+        ? html`${rule.cidr} → ${rule.url}`
+        : html`<span class="${muted}">${rule.cidr} → ${rule.url} off</span>`
+    );
     lines.push(html`<span class="${muted}">everyone else →</span> ${link.fallback}`);
-  }
-  if (link.type !== "rules" && link.fallback) {
-    lines.push(html`<span class="${muted}">when disabled →</span> ${link.fallback}`);
   }
   return {
     label,
@@ -327,30 +379,67 @@ function describeLink(value) {
 async function pageHtml({ page, homePath, draft, editing, rows, nextCursor, notice, error }) {
   const variantRows = draft.variants.map(
     (variant, index) =>
-      html`<div class="${row}" data-modes="${index === 0 ? "single ab" : "ab"}">
-        <input name="url" type="url" placeholder="https://example.com/a" value="${variant.url}" />
+      html`<div class="${columns}" data-variant data-modes="${index === 0 ? "single ab" : "ab"}">
         <input
+          class="${grow}"
+          name="url"
+          type="url"
+          placeholder="https://example.com/a"
+          value="${variant.url}"
+        />
+        <input
+          class="${weightCol}"
           name="weight"
           data-modes="ab"
           type="number"
           min="1"
+          max="${MAX_WEIGHT}"
           placeholder="%"
           value="${variant.weight}"
         />
+        <label class="${offCol} ${offToggle}" data-modes="ab">
+          <input
+            type="checkbox"
+            name="variant_off"
+            value="${index}"
+            ${variant.enabled ? "" : "checked"}
+          />
+          Off
+        </label>
       </div>`
   );
   const ruleRows = draft.rules.map(
-    (rule) =>
-      html`<div class="${row}">
-        <input name="cidr" placeholder="203.0.113.0/24 or 2001:db8::/32" value="${rule.cidr}" />
+    (rule, index) =>
+      html`<div class="${columns}">
         <input
+          class="${grow}"
+          name="cidr"
+          placeholder="203.0.113.0/24 or 2001:db8::/32"
+          value="${rule.cidr}"
+        />
+        <input
+          class="${grow}"
           name="rule_url"
           type="url"
           placeholder="https://example.com/vip"
           value="${rule.url}"
         />
+        <label class="${offCol} ${offToggle}">
+          <input
+            type="checkbox"
+            name="rule_off"
+            value="${index}"
+            ${rule.enabled ? "" : "checked"}
+          />
+          Off
+        </label>
       </div>`
   );
+  const remaining =
+    MAX_WEIGHT -
+    draft.variants
+      .filter((variant) => variant.enabled)
+      .reduce((sum, variant) => sum + (Number(variant.weight) || 0), 0);
   const tableRows = rows.map(({ key, value }) => {
     const described = describeLink(value);
     return html`<tr>
@@ -395,7 +484,13 @@ async function pageHtml({ page, homePath, draft, editing, rows, nextCursor, noti
             ${error ? html`<p class="${errorBox}" role="alert">${error}</p>` : ""}
             <section class="${card}">
               <h2>${editing ? `Edit /${draft.key}` : "New short link"}</h2>
-              <form class="${linkForm}" method="post" action="${page}/save">
+              <form
+                id="link-form"
+                class="${linkForm}"
+                method="post"
+                action="${page}/save"
+                novalidate
+              >
                 <input type="hidden" name="intent" value="${editing ? "update" : "create"}" />
                 <label for="key">Key</label>
                 <input
@@ -417,12 +512,23 @@ async function pageHtml({ page, homePath, draft, editing, rows, nextCursor, noti
                     IP rules with default
                   </option>
                 </select>
+
                 <section data-modes="single ab">
-                  <h2>Destination</h2>
-                  <p class="${muted}" data-modes="ab">
-                    Each destination gets a share of visitors in proportion to its weight. Weights
-                    do not need to add up to 100.
+                  <h2 data-modes="single">Destination</h2>
+                  <h2 data-modes="ab">Destinations</h2>
+                  <p class="${muted}" data-modes="single">
+                    Disabling this link makes it return 404.
                   </p>
+                  <p class="${muted}" data-modes="ab">
+                    Weights are percentages of visitors. The fallback takes whatever the enabled
+                    destinations do not. Turning a destination off gives its share to the fallback.
+                    Disabling the whole link returns 404.
+                  </p>
+                  <div class="${columnHead}">
+                    <span class="${grow}">Destination URL</span>
+                    <span class="${weightCol}" data-modes="ab">Weight (%)</span>
+                    <span class="${offCol}" data-modes="ab">Off</span>
+                  </div>
                   ${variantRows}
                   <div class="${buttons}" data-modes="ab">
                     <button
@@ -435,11 +541,35 @@ async function pageHtml({ page, homePath, draft, editing, rows, nextCursor, noti
                       + Add destination
                     </button>
                   </div>
-                  <label for="fallback">Fallback (used when this link is disabled)</label>
-                  <input id="fallback" name="fallback" type="url" value="${draft.fallback}" />
+                  <div data-modes="ab">
+                    <label for="fallback">Fallback</label>
+                    <div class="${columns}">
+                      <input
+                        id="fallback"
+                        class="${grow}"
+                        name="fallback"
+                        type="url"
+                        placeholder="https://example.com/fallback"
+                        value="${draft.fallback}"
+                      />
+                      <span class="${weightCol}"
+                        ><output id="fallback-weight">${remaining}</output>%</span
+                      >
+                    </div>
+                  </div>
                 </section>
+
                 <section data-modes="rules">
-                  <h2>IP rules (first match wins)</h2>
+                  <h2>IP rules</h2>
+                  <p class="${muted}">
+                    Checked top to bottom. The first enabled range that matches goes to its
+                    destination. Disabling the whole link returns 404.
+                  </p>
+                  <div class="${columnHead}">
+                    <span class="${grow}">IP address or range</span>
+                    <span class="${grow}">Destination URL</span>
+                    <span class="${offCol}">Off</span>
+                  </div>
                   ${ruleRows}
                   <div class="${buttons}">
                     <button
@@ -452,10 +582,15 @@ async function pageHtml({ page, homePath, draft, editing, rows, nextCursor, noti
                       + Add IP rule
                     </button>
                   </div>
-                  <label for="ip_fallback"
-                    >Default for everyone else (also used when this link is disabled)</label
-                  >
-                  <input id="ip_fallback" name="ip_fallback" type="url" value="${draft.fallback}" />
+                  <label for="ip_fallback">Everyone else</label>
+                  <p class="${muted}">Used when no enabled rule matches.</p>
+                  <input
+                    id="ip_fallback"
+                    class="${grow}"
+                    name="ip_fallback"
+                    type="url"
+                    value="${draft.fallback}"
+                  />
                 </section>
                 <div class="${buttons}"><button type="submit">Save link</button></div>
               </form>
@@ -482,6 +617,7 @@ async function pageHtml({ page, homePath, draft, editing, rows, nextCursor, noti
             </table>
             ${nextCursor ? html`<p><a href="${page}?cursor=${encodeURIComponent(nextCursor)}">Next page →</a></p>` : ""}
           </main>
+          ${fallbackScript}
         </body>
       </html> `,
     HtmlEscapedCallbackPhase.Stringify,
@@ -535,8 +671,8 @@ async function addRow(ctx, request, env, form) {
   const auth = await authorizeRequest(request, env, READ_GRANT);
   if (!auth.ok) return new Response(auth.message, { status: auth.status });
   const draft = readDraft(form);
-  if (String(form.get("add")) === "rule") draft.rules.push({ cidr: "", url: "" });
-  else draft.variants.push({ url: "", weight: "" });
+  if (String(form.get("add")) === "rule") draft.rules.push({ cidr: "", url: "", enabled: true });
+  else draft.variants.push({ url: "", weight: "", enabled: true });
   return renderPage(ctx, { draft, editing: String(form.get("intent") ?? "create") === "update" });
 }
 
@@ -559,18 +695,17 @@ async function saveLink(ctx, request, env, form) {
   if (!editing && existing !== null) return fail("That key already exists.", 409);
 
   const enabled = existing === null ? true : parseLinkValue(existing).enabled;
-  const fallbackCheck = validateFallback(draft.fallback);
-  if (!fallbackCheck.ok) return fail(fallbackCheck.errors.join(" "));
 
   let value;
   if (draft.mode === "single") {
-    const checked = validateVariants([{ url: draft.variants[0].url, weight: "100" }]);
-    if (!checked.ok) return fail(checked.errors.join(" "));
-    value = encodeLinkValue(singleLink(checked.variants[0].url, enabled, fallbackCheck.fallback));
+    const url = draft.variants[0]?.url ?? "";
+    if (!url) return fail("Add a destination URL.");
+    if (!isValidUrl(url)) return fail(`Invalid destination URL: ${url}`);
+    value = encodeLinkValue(singleLink(url, enabled));
   } else if (draft.mode === "ab") {
-    const checked = validateVariants(draft.variants);
+    const checked = validateSplit(draft.variants, draft.fallback);
     if (!checked.ok) return fail(checked.errors.join(" "));
-    value = encodeSplitValue(checked.variants, enabled, fallbackCheck.fallback);
+    value = encodeSplitValue(checked.variants, enabled, checked.fallback);
   } else {
     const checked = validateIpRules(draft.rules, draft.fallback);
     if (!checked.ok) return fail(checked.errors.join(" "));
