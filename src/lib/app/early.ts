@@ -11,7 +11,11 @@ import {
   isAdminPath,
   LOGIN_PATH,
 } from '../middleware/auth.ts'
-import { flagshipPagePath, linksPagePath } from '../shared/paths.ts'
+import {
+  flagshipPagePath,
+  isPathWithin,
+  linksPagePath,
+} from '../shared/paths.ts'
 import type { WorkerEnv, WorkerSettings } from '../shared/types.ts'
 
 export const API_DOC_PATHS: ReadonlySet<string> = new Set([
@@ -23,6 +27,11 @@ export const API_DOC_PATHS: ReadonlySet<string> = new Set([
 export const ABOUT_DOC_PATHS: ReadonlySet<string> = new Set([
   '/about',
   '/about.html',
+])
+
+const DOC_REDIRECTS: ReadonlyMap<string, string> = new Map([
+  ['/api', '/api/'],
+  ['/about/', '/about'],
 ])
 
 export interface RouteContext {
@@ -44,42 +53,44 @@ export interface EarlyContext extends RouteContext {
 export async function handleEarlyRequest(
   ctx: EarlyContext,
 ): Promise<Response | null> {
-  const {
-    request,
-    requestURL,
-    env,
-    shortener,
-    flagRoutes,
-    authorize,
-    homePath,
-    shortenPath,
-    flagshipAdapter,
-  } = ctx
+  const { request, requestURL, env, shortener, homePath } = ctx
   if (request.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: shortener.htmlHeaders() })
   }
-
   if (isAdminPath(requestURL.pathname)) return handleAdminRequest(request, env)
-  if (requestURL.pathname === LOGIN_PATH)
+  if (requestURL.pathname === LOGIN_PATH) {
     return handleLoginRequest(request, env, homePath)
-  const linksPage = linksPagePath(homePath)
-  if (
-    requestURL.pathname === linksPage ||
-    requestURL.pathname.startsWith(`${linksPage}/`)
-  ) {
-    return handleLinksPage(request, env, { homePath, worker: ctx.worker })
   }
-  const flagshipPage = flagshipPagePath(homePath)
-  if (
-    requestURL.pathname === flagshipPage ||
-    requestURL.pathname.startsWith(`${flagshipPage}/`)
-  ) {
+
+  const pageResponse = await handleManagementPage(ctx)
+  if (pageResponse) return pageResponse
+  const apiResponse = await handleApiRequest(ctx)
+  if (apiResponse) return apiResponse
+  return handleDocsRequest(ctx)
+}
+
+async function handleManagementPage(
+  ctx: EarlyContext,
+): Promise<Response | null> {
+  const { request, requestURL, env, homePath, flagshipAdapter, worker } = ctx
+  const { pathname } = requestURL
+  if (isPathWithin(pathname, linksPagePath(homePath))) {
+    return handleLinksPage(request, env, { homePath, worker })
+  }
+  if (isPathWithin(pathname, flagshipPagePath(homePath))) {
     return handleFlagshipPage(request, env, {
       adapter: flagshipAdapter,
       homePath,
     })
   }
-  if (request.method === 'POST') {
+  return null
+}
+
+async function handleApiRequest(ctx: EarlyContext): Promise<Response | null> {
+  const { request, requestURL, shortener, flagRoutes, authorize, shortenPath } =
+    ctx
+  const isPost = request.method === 'POST'
+  if (isPost) {
     const authorization = await authorize(request)
     if (!authorization.ok) {
       return shortener.jsonResponse(
@@ -94,32 +105,29 @@ export async function handleEarlyRequest(
     requestURL.pathname,
   )
   if (settingsResponse) return settingsResponse
+  if (!isPost) return null
 
-  if (request.method === 'POST') {
-    return shortener.handleShorten(request, requestURL, {
-      apiPath: requestURL.pathname,
-      allowedApiPaths: [shortenPath],
-    })
-  }
+  return shortener.handleShorten(request, requestURL, {
+    apiPath: requestURL.pathname,
+    allowedApiPaths: [shortenPath],
+  })
+}
 
+async function handleDocsRequest(ctx: EarlyContext): Promise<Response | null> {
+  const { request, requestURL, env } = ctx
   if (request.method !== 'GET' && request.method !== 'HEAD') return null
-  if (requestURL.pathname === '/api') {
-    return Response.redirect(
-      new URL(`/api/${requestURL.search}`, requestURL).href,
-      308,
-    )
+
+  const { pathname, search } = requestURL
+  const redirectTarget = DOC_REDIRECTS.get(pathname)
+  if (redirectTarget) {
+    const location = new URL(`${redirectTarget}${search}`, requestURL).href
+    return Response.redirect(location, 308)
   }
-  if (requestURL.pathname === '/about/') {
-    return Response.redirect(
-      new URL(`/about${requestURL.search}`, requestURL).href,
-      308,
-    )
-  }
-  if (ABOUT_DOC_PATHS.has(requestURL.pathname)) {
+  if (ABOUT_DOC_PATHS.has(pathname)) {
     return fetchFrontendAsset(env, request, '/about')
   }
-  if (API_DOC_PATHS.has(requestURL.pathname)) {
-    return fetchFrontendAsset(env, request, requestURL.pathname)
+  if (API_DOC_PATHS.has(pathname)) {
+    return fetchFrontendAsset(env, request, pathname)
   }
   return null
 }
