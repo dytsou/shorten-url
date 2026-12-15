@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { FlagshipAdapter } from '../src/lib/flagship/index.ts'
-import { FlagshipManagementError } from '../src/lib/flagship/index.ts'
-import { handleFlagshipPage } from '../src/lib/flagship-page/index.ts'
+import type { FlagshipAdapter } from '../src/lib/features/flagship/service/index.ts'
+import { FlagshipManagementError } from '../src/lib/features/flagship/service/index.ts'
+import { handleFlagshipPage } from '../src/lib/features/routing-switches/handler/page.ts'
 import { createAuthEnv, mintToken } from './mocks/pattern-tokens.ts'
 
 const ORIGIN = 'https://short.example'

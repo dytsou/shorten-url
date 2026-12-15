@@ -1,15 +1,15 @@
 import config from '../config/config.ts'
-import {
-  type ObservedFetch,
-  withFetchObservability,
-} from './lib/observability.ts'
+import { createWorkerHandler } from './lib/app/index.ts'
 import {
   parseSpecialRedirectRules,
   redirectForSpecialRule,
   type SpecialRedirectRule,
-} from './lib/redirect-rules.ts'
-import type { WorkerEnv } from './lib/types.ts'
-import { createWorkerHandler } from './lib/worker-handler/index.ts'
+} from './lib/features/special-redirect/service/rules.ts'
+import {
+  type ObservedFetch,
+  withFetchObservability,
+} from './lib/middleware/observability.ts'
+import type { WorkerEnv } from './lib/shared/types.ts'
 
 const appFetchHandler = createWorkerHandler({ configOverrides: config })
 let cachedRulesValue: string | undefined

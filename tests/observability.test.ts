@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   flagEvaluationFields,
   requestFields,
-} from '../src/lib/observability.ts'
+} from '../src/lib/shared/observability.ts'
 
 describe('requestFields', () => {
   it.each([
@@ -38,7 +38,7 @@ describe('requestFields', () => {
 
 describe('log', () => {
   it('writes structured JSON to console', async () => {
-    const { log } = await import('../src/lib/observability.ts')
+    const { log } = await import('../src/lib/shared/observability.ts')
     const spy = vi.spyOn(console, 'log').mockImplementation(() => {})
 
     log('info', 'test.event', { key: 'abc' })

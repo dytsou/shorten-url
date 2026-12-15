@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { WorkerEnv } from '../src/lib/types.ts'
-import { createWorkerHandler } from '../src/lib/worker-handler/index.ts'
+import { createWorkerHandler } from '../src/lib/app/index.ts'
+import type { WorkerEnv } from '../src/lib/shared/types.ts'
 import { createWorkerEnvironment } from './mocks/cloudflare-workers.ts'
 import { createLinksKv } from './mocks/links-kv.ts'
 import {

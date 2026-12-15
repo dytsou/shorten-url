@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { parseSpecialRedirectRules } from '../src/lib/redirect-rules.ts'
+import { parseSpecialRedirectRules } from '../src/lib/features/special-redirect/service/rules.ts'
 
 const REQUIRED_KEYS = [
   'PATTERN_SECRET',

@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { AuthResult } from '../src/lib/auth.ts'
-import { createFlagManagement } from '../src/lib/flag-management.ts'
+import { createFlagManagement } from '../src/lib/features/flagship/handler/settings.ts'
 import {
   createFlagshipAdapter,
   type FlagshipAdapter,
-} from '../src/lib/flagship/index.ts'
-import type { Responses } from '../src/lib/responses.ts'
-import type { WorkerEnv } from '../src/lib/types.ts'
+} from '../src/lib/features/flagship/service/index.ts'
+import type { AuthResult } from '../src/lib/middleware/auth.ts'
+import type { Responses } from '../src/lib/shared/responses.ts'
+import type { WorkerEnv } from '../src/lib/shared/types.ts'
 
 const env: WorkerEnv = {
   CLOUDFLARE_ACCOUNT_ID: 'account',

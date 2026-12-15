@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { handleLoginRequest, safeNextPath } from '../src/lib/pat-login/index.ts'
-import type { WorkerEnv } from '../src/lib/types.ts'
+import {
+  handleLoginRequest,
+  safeNextPath,
+} from '../src/lib/features/pat-login/handler/index.ts'
+import type { WorkerEnv } from '../src/lib/shared/types.ts'
 import { createAuthEnv, mintToken } from './mocks/pattern-tokens.ts'
 
 const ORIGIN = 'https://short.example'

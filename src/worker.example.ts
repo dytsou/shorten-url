@@ -14,15 +14,12 @@
  *   GET     /<key>           -> redirect a stored short link
  */
 
+import { createWorkerHandler, type WorkerHandler } from './lib/app/index.ts'
 import {
   type ObservedFetch,
   withFetchObservability,
-} from './lib/observability.ts'
-import type { WorkerEnv } from './lib/types.ts'
-import {
-  createWorkerHandler,
-  type WorkerHandler,
-} from './lib/worker-handler/index.ts'
+} from './lib/middleware/observability.ts'
+import type { WorkerEnv } from './lib/shared/types.ts'
 
 export const exampleFetchHandler: WorkerHandler = createWorkerHandler()
 

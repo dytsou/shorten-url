@@ -7,16 +7,16 @@ import {
   normalizeCountry,
   toProviderFlag,
   validateFlagDefinition,
-} from '../src/lib/feature-toggle/index.ts'
+} from '../src/lib/features/flagship/domain/index.ts'
 import {
   createFlagshipAdapter,
   runtimeDecision,
-} from '../src/lib/flagship/index.ts'
+} from '../src/lib/features/flagship/service/index.ts'
 import type {
   FlagshipBinding,
   FlagshipDetails,
   WorkerEnv,
-} from '../src/lib/types.ts'
+} from '../src/lib/shared/types.ts'
 
 const definition = {
   key: 'shorten-routing',
