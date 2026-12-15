@@ -3,15 +3,27 @@
   "version": "2.4.14",
   "description": "A modern, fast URL shortener built with Cloudflare Workers and a responsive web interface",
   "type": "module",
-  "main": "src/worker.js",
+  "main": "./dist/worker.js",
+  "types": "./dist/worker.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/worker.d.ts",
+      "default": "./dist/worker.js"
+    },
+    "./worker-handler": {
+      "types": "./dist/worker-handler.d.ts",
+      "default": "./dist/worker-handler.js"
+    },
+    "./package.json": "./package.json"
+  },
   "scripts": {
-    "build": "vite build --config frontend/vite.config.js",
-    "dev": "pnpm build && concurrently -k -n frontend,worker \"vite build --config frontend/vite.config.js --watch\" \"cf dev\"",
-    "deploy": "pnpm build && node scripts/deploy-worker.js",
+    "build": "vite build --config frontend/vite.config.ts",
+    "dev": "pnpm build && concurrently -k -n frontend,worker \"vite build --config frontend/vite.config.ts --watch\" \"cf dev\"",
+    "deploy": "pnpm build && node scripts/deploy-worker.ts",
     "deploy:ci": "pnpm build && cf deploy",
     "logs": "cf observability tail --worker shorten-url",
-    "flagship:create": "node scripts/create-flagship-app.js",
-    "preview:fe": "vite build --config frontend/vite.config.js && vite preview --config frontend/vite.config.js",
+    "flagship:create": "node scripts/create-flagship-app.ts",
+    "preview:fe": "vite build --config frontend/vite.config.ts && vite preview --config frontend/vite.config.ts",
     "preview:be": "pnpm build && cf dev",
     "publish:npmjs": "pnpm publish --registry https://registry.npmjs.org",
     "publish:github": "pnpm publish --registry https://npm.pkg.github.com",
@@ -20,6 +32,9 @@
     "lint": "biome lint .",
     "check": "biome check --write .",
     "check:ci": "biome ci .",
+    "typecheck": "tsc -p tsconfig.json && tsc -p frontend/tsconfig.json",
+    "build:lib": "tsdown",
+    "prepack": "pnpm run build:lib",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage"
@@ -47,26 +62,34 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
     "@cloudflare/vite-plugin": "2.0.3",
+    "@cloudflare/workers-types": "5.20261129.1",
+    "@types/node": "24.19.4",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
     "cf": "1.1.0",
     "concurrently": "10.0.7",
     "marked": "18.0.14",
+    "tsdown": "0.23.7",
+    "typescript": "7.0.2",
     "vite": "8.4.2",
     "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@12.20.0",
   "files": [
-    "src/worker.js",
-    "src/lib/",
-    "config/",
-    "docs/",
+    "dist",
     "frontend/",
+    "docs/",
     "README.md",
     "LICENSE"
   ],
   "dependencies": {
     "@dytsou/pattern": "2.0.4",
+    "@noble/hashes": "2.4.0",
+    "cookie": "2.0.2",
     "hono": "4.13.23",
+    "ipaddr.js": "2.5.0",
+    "nanoid": "6.0.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   }

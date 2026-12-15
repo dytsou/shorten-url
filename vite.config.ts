@@ -1,7 +1,9 @@
-import { cloudflare } from "@cloudflare/vite-plugin";
-import { defineConfig } from "vite";
+import { cloudflare } from '@cloudflare/vite-plugin'
+import { defineConfig } from 'vite'
 
-export default defineConfig({
+const config: ReturnType<typeof defineConfig> = defineConfig({
   plugins: [cloudflare()],
-  publicDir: "frontend/dist",
-});
+  publicDir: 'frontend/dist',
+})
+
+export default config
