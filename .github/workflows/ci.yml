@@ -34,15 +34,8 @@ jobs:
       - name: Build Worker assets
         run: pnpm build
 
-      - name: Check for linting
-        continue-on-error: true
-        run: |
-          if pnpm list eslint 2>/dev/null | grep -q eslint; then
-            echo "Running linter..."
-            pnpm run lint
-          else
-            echo "No linter configured, skipping..."
-          fi
+      - name: Lint and format check
+        run: pnpm run check:ci
 
       - name: Run tests
         run: pnpm test

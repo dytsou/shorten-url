@@ -1,6 +1,6 @@
+import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { spawnSync } from "node:child_process";
 
 const DEFAULT_NAME = "shorten-url";
 const NAME_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
@@ -12,8 +12,8 @@ function parseArgs(argv) {
     const arg = argv[index];
     if (arg === "--") continue;
     if (arg === "--dry-run") options.dryRun = true;
-    else if (arg === "--name") options.name = argv[(index += 1)] ?? "";
-    else if (arg === "--env-file") options.envFile = argv[(index += 1)] ?? "";
+    else if (arg === "--name") options.name = argv[++index] ?? "";
+    else if (arg === "--env-file") options.envFile = argv[++index] ?? "";
     else throw new Error(`Unknown argument: ${arg}`);
   }
   if (!NAME_PATTERN.test(options.name)) {

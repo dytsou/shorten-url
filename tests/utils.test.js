@@ -1,7 +1,7 @@
-import { describe, it, expect } from "vitest";
-import { URL_PATTERN, SLUG_PATTERN } from "../src/lib/constants.js";
+import { describe, expect, it } from "vitest";
+import { SLUG_PATTERN, URL_PATTERN } from "../src/lib/constants.js";
 import { randomString } from "../src/lib/crypto.js";
-import { isValidUrl, isValidCustomSlug } from "../src/lib/validate.js";
+import { isValidCustomSlug, isValidUrl } from "../src/lib/validate.js";
 
 const workerConfig = {
   min_random_key_length: 6,

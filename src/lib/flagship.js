@@ -1,12 +1,12 @@
-import { log } from "./observability.js";
 import {
-  SHORTENING_FLAG_KEY,
   FLAGSHIP_CONTEXT_ATTRIBUTES,
   fromProviderFlag,
   normalizeCountry,
+  SHORTENING_FLAG_KEY,
   toProviderFlag,
   validateFlagDefinition,
 } from "./feature-toggle.js";
+import { log } from "./observability.js";
 import { isSafeDestination } from "./safety.js";
 
 export class FlagshipUnavailableError extends Error {

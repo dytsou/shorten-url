@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { handleLinksPage } from "../src/lib/links-page.js";
 import { createRuntimeConfig } from "../src/lib/runtime-config.js";
 import { encodeRulesValue, encodeSplitValue } from "../src/lib/split-links.js";
-import { createAuthEnv, mintToken } from "./mocks/pattern-tokens.js";
 import { createLinksKv } from "./mocks/links-kv.js";
+import { createAuthEnv, mintToken } from "./mocks/pattern-tokens.js";
 
 const ORIGIN = "https://short.example";
 const worker = createRuntimeConfig({}).worker;

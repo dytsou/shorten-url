@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { createWorkerHandler } from "../src/lib/worker-handler.js";
 import { isFrontendAssetPath } from "../src/lib/assets.js";
 import { createResponses } from "../src/lib/responses.js";
+import { createWorkerHandler } from "../src/lib/worker-handler.js";
 import { createAssetsBinding, createWorkerEnvironment } from "./mocks/cloudflare-workers.js";
 import { bearerHeaders, createAuthEnv, mintToken } from "./mocks/pattern-tokens.js";
 

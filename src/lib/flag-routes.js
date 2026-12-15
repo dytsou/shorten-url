@@ -1,5 +1,5 @@
-import { createFlagManagement } from "./flag-management.js";
 import { FLAGSHIP_CONTEXT_ATTRIBUTES } from "./feature-toggle.js";
+import { createFlagManagement } from "./flag-management.js";
 import { flagEvaluationFields, log } from "./observability.js";
 
 const TARGETING_KEY_COOKIE = "shorten-url-targeting-key";

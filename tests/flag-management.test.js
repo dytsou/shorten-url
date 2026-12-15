@@ -59,10 +59,7 @@ describe("protected Flagship settings", () => {
     const providerFlag = {
       key: "shorten-routing",
       type: "json",
-      variations: definition.variants.reduce(
-        (all, { key, value }) => ({ ...all, [key]: value }),
-        {}
-      ),
+      variations: Object.fromEntries(definition.variants.map(({ key, value }) => [key, value])),
       default_variation: "control",
       rules: [],
       updated_at: "2026-12-01T00:00:00.000Z",

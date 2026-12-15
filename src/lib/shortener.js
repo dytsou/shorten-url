@@ -2,10 +2,7 @@ import { createKvStore } from "./kv.js";
 import { log, logError, traceSpan } from "./observability.js";
 import { createResponses } from "./responses.js";
 import { isUrlSafe } from "./safety.js";
-import { isValidCustomSlug, isValidUrl } from "./validate.js";
 import {
-  VISITOR_COOKIE,
-  validateFallback,
   clientIp,
   encodeLinkValue,
   encodeRulesValue,
@@ -16,10 +13,13 @@ import {
   readCookie,
   singleLink,
   splitBuckets,
+  VISITOR_COOKIE,
+  validateFallback,
   validateIpRules,
   validateSplit,
   visitorCookie,
 } from "./split-links.js";
+import { isValidCustomSlug, isValidUrl } from "./validate.js";
 
 function redirectResponse(destination, setCookie) {
   const headers = { Location: new URL(destination).href };

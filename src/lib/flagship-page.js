@@ -1,5 +1,5 @@
+import { authorizeRequest, LOGIN_PATH } from "./auth.js";
 import { createFlagshipAdapter } from "./flagship.js";
-import { LOGIN_PATH, authorizeRequest } from "./auth.js";
 import { linksPagePath } from "./links-page.js";
 import {
   ROUTING_SWITCHES,
