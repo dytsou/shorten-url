@@ -287,8 +287,7 @@ shorten-url/
 │   ├── middleware/          # Cross-cutting authentication and fetch observability
 │   ├── features/            # One folder per feature: handler, service, view, domain
 │   ├── shared/              # Constants, crypto, config, responses, validation, logging
-│   ├── worker.ts            # Production Worker entrypoint
-│   └── worker.example.ts    # Example Worker entrypoint
+│   └── worker.ts            # Worker entrypoint
 ├── frontend/               # React product UI, about-page template, and build configuration
 ├── docs/
 │   ├── index.html          # Documentation site homepage

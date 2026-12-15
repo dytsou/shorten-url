@@ -6,7 +6,7 @@ import {
   mintToken,
 } from './mocks/pattern-tokens.ts'
 
-type ExampleWorker = {
+type WorkerEntrypoint = {
   fetch(request: Request, env: WorkerEnv): Promise<Response>
 }
 type MockEnv = WorkerEnv & {
@@ -14,7 +14,7 @@ type MockEnv = WorkerEnv & {
   FLAGS: { getObjectDetails: Mock }
 }
 
-let exampleWorker: ExampleWorker
+let worker: WorkerEntrypoint
 const authEnv = createAuthEnv()
 let memberToken = ''
 
@@ -39,16 +39,16 @@ function request(url: string, country = 'SG'): Request {
   return result
 }
 
-describe('Worker entrypoint parity', () => {
+describe('Worker entrypoint routing', () => {
   beforeAll(async () => {
-    const module = await import('../src/worker.example.ts')
-    exampleWorker = module.default as unknown as ExampleWorker
+    const module = await import('../src/worker.ts')
+    worker = module.default as unknown as WorkerEntrypoint
     memberToken = await mintToken(authEnv, 'member')
   })
 
-  it('routes the example root page through one Flagship evaluation', async () => {
+  it('routes the root page through one Flagship evaluation', async () => {
     const workerEnv = env()
-    const response = await exampleWorker.fetch(
+    const response = await worker.fetch(
       request('https://short.example/'),
       workerEnv,
     )
@@ -80,7 +80,7 @@ describe('Worker entrypoint parity', () => {
       reason: 'DEFAULT',
     })
 
-    const response = await exampleWorker.fetch(
+    const response = await worker.fetch(
       request('https://short.example/'),
       workerEnv,
     )
@@ -97,7 +97,7 @@ describe('Worker entrypoint parity', () => {
   it('does not evaluate redirects', async () => {
     const workerEnv = env()
     workerEnv.LINKS.get.mockResolvedValue('https://destination.example')
-    const response = await exampleWorker.fetch(
+    const response = await worker.fetch(
       request('https://short.example/abc'),
       workerEnv,
     )
@@ -110,7 +110,7 @@ describe('Worker entrypoint parity', () => {
 
   it('sends anonymous visitors to the PAT login page before any Flagship evaluation', async () => {
     const workerEnv = env()
-    const response = await exampleWorker.fetch(
+    const response = await worker.fetch(
       new Request('https://short.example/'),
       workerEnv,
     )
