@@ -3,6 +3,7 @@ import {
   isFrontendAssetPath,
 } from '../features/assets/service/assets.ts'
 import { APP_GRANT, authorizeRequest, LOGIN_PATH } from '../middleware/auth.ts'
+import { isPathWithin } from '../shared/paths.ts'
 import type { RouteContext } from './early.ts'
 
 export async function handlePageRequest(ctx: RouteContext): Promise<Response> {
@@ -47,12 +48,9 @@ export async function handlePageRequest(ctx: RouteContext): Promise<Response> {
     return fetchFrontendAsset(env, request, requestURL.pathname)
   }
   if (
-    requestURL.pathname === '/api' ||
-    requestURL.pathname.startsWith('/api/') ||
-    reservedPaths.some(
-      (reserved) =>
-        requestURL.pathname === reserved ||
-        requestURL.pathname.startsWith(`${reserved}/`),
+    isPathWithin(requestURL.pathname, '/api') ||
+    reservedPaths.some((reserved) =>
+      isPathWithin(requestURL.pathname, reserved),
     )
   ) {
     return shortener.jsonResponse(

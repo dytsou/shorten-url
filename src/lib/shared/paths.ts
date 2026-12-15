@@ -13,3 +13,7 @@ export function linksPagePath(homePath = '/'): string {
 export function flagshipPagePath(homePath = '/'): string {
   return pagePath(homePath, 'flagship')
 }
+
+export function isPathWithin(pathname: string, base: string): boolean {
+  return pathname === base || pathname.startsWith(`${base}/`)
+}
