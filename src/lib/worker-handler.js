@@ -7,6 +7,7 @@ import {
 } from "./auth.js";
 import { handleLoginRequest } from "./pat-login.js";
 import { flagshipPagePath, handleFlagshipPage } from "./flagship-page.js";
+import { handleLinksPage, linksPagePath } from "./links-page.js";
 import { fetchFrontendAsset, isFrontendAssetPath } from "./assets.js";
 import { createFlagRoutes } from "./flag-routes.js";
 import { createFlagshipAdapter } from "./flagship.js";
@@ -25,6 +26,7 @@ async function handleEarlyRequest({
   flagRoutes,
   authorize,
   homePath,
+  worker,
 }) {
   if (request.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: shortener.htmlHeaders() });
@@ -32,6 +34,10 @@ async function handleEarlyRequest({
 
   if (isAdminPath(requestURL.pathname)) return handleAdminRequest(request, env);
   if (requestURL.pathname === LOGIN_PATH) return handleLoginRequest(request, env, homePath);
+  const linksPage = linksPagePath(homePath);
+  if (requestURL.pathname === linksPage || requestURL.pathname.startsWith(`${linksPage}/`)) {
+    return handleLinksPage(request, env, { homePath, worker });
+  }
   const flagshipPage = flagshipPagePath(homePath);
   if (requestURL.pathname === flagshipPage || requestURL.pathname.startsWith(`${flagshipPage}/`)) {
     return handleFlagshipPage(request, env, { homePath });
@@ -103,7 +109,7 @@ async function handlePageRequest({ request, requestURL, env, shortener, flagRout
   ) {
     return shortener.jsonResponse({ status: 404, message: "API route not found" }, 404);
   }
-  return shortener.handleShortUrlRedirect(path, requestURL.search);
+  return shortener.handleShortUrlRedirect(request, path, requestURL.search);
 }
 
 /**
@@ -147,6 +153,7 @@ export function createWorkerHandler({
       flagRoutes,
       authorize,
       homePath,
+      worker: config.worker,
     });
     if (earlyResponse) return earlyResponse;
     return handlePageRequest({

@@ -3,6 +3,21 @@ import { log, logError, traceSpan } from "./observability.js";
 import { createResponses } from "./responses.js";
 import { isUrlSafe } from "./safety.js";
 import { isValidCustomSlug, isValidUrl } from "./validate.js";
+import {
+  VISITOR_COOKIE,
+  clientIp,
+  matchIpRule,
+  parseLinkValue,
+  pickVariant,
+  readCookie,
+  visitorCookie,
+} from "./split-links.js";
+
+function redirectResponse(destination, setCookie) {
+  const headers = { Location: new URL(destination).href };
+  if (setCookie) headers["Set-Cookie"] = setCookie;
+  return new Response(null, { status: 302, headers });
+}
 
 export function createShortener({ worker, endpoints, kv }) {
   const responses = createResponses({ worker, endpoints });
@@ -78,7 +93,7 @@ export function createShortener({ worker, endpoints, kv }) {
     });
   }
 
-  async function handleShortUrlRedirect(path, params, suffix = null) {
+  async function handleShortUrlRedirect(request, path, params, suffix = null) {
     return traceSpan("redirect", async (span) => {
       const key = suffix ? `${path}/${suffix}` : path;
       if (span.isTraced) span.setAttribute("shortlink.key", key || "");
@@ -91,7 +106,20 @@ export function createShortener({ worker, endpoints, kv }) {
         return notFound();
       }
 
-      const destination = params ? value + params : value;
+      const link = parseLinkValue(value);
+      let setCookie = null;
+      let destination;
+      if (link.type === "split") {
+        const existingVisitor = readCookie(request, VISITOR_COOKIE);
+        const visitorId = existingVisitor ?? crypto.randomUUID();
+        if (!existingVisitor) setCookie = visitorCookie(visitorId);
+        destination = await pickVariant(link.variants, key, visitorId);
+      } else if (link.type === "rules") {
+        destination = matchIpRule(link.rules, link.fallback, clientIp(request));
+      } else {
+        destination = link.url;
+      }
+      destination = params ? destination + params : destination;
 
       if (worker.safe_browsing_api_key && !(await isUrlSafe(destination, worker, endpoints))) {
         log("warn", "redirect.unsafe_url", { key });
@@ -100,8 +128,8 @@ export function createShortener({ worker, endpoints, kv }) {
       if (worker.no_ref === "on") {
         return fetchInterstitial(endpoints.noRefPage, destination);
       }
-      log("info", "redirect.success", { key });
-      return Response.redirect(destination, 302);
+      log("info", "redirect.success", { key, kind: link.type });
+      return redirectResponse(destination, setCookie);
     });
   }
 

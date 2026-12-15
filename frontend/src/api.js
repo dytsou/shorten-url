@@ -172,6 +172,11 @@ export async function shortenUrl({ url, customSlug }, config, fetchImpl = global
   return result.short_url;
 }
 
+export function linksPageHref(homePath = "/") {
+  const base = String(homePath || "/").replace(/\/+$/, "");
+  return `${base}/links`;
+}
+
 export function flagshipPageHref(homePath = "/") {
   const base = String(homePath || "/").replace(/\/+$/, "");
   return `${base}/flagship`;

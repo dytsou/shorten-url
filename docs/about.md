@@ -90,6 +90,16 @@ For custom error and interstitial pages, set `frontend.pagesBase` to the directo
 
 The Worker returns short URLs using the request's origin, so configure its public domain in Cloudflare separately from `frontend.url`.
 
+## 🔀 Short link routing
+
+Each short key can send visitors to one of three kinds of destinations:
+
+- **Single**: one URL, as before.
+- **A/B split**: up to four URLs with weights (1 to 100). A visitor keeps the same destination through a `shorten_url_visitor` cookie, so refreshing does not switch them.
+- **IP rules**: up to five IP addresses or CIDR ranges (IPv4 or IPv6), checked in order. The first match wins. Everyone else goes to the default URL. The client address comes from `CF-Connecting-IP`.
+
+Manage them at `/shorten/links` after signing in. The page lists existing keys (hash keys used for duplicate detection are hidden) and edits or deletes them. Changes can take about a minute to reach every location.
+
 ## 🔑 Access Tokens
 
 Shortening (`POST /`, `POST /shorten`) and the Flagship settings API (`/settings/api/*`) require a personal access token issued by [`@dytsou/pattern`](https://www.npmjs.com/package/@dytsou/pattern). Send it as `Authorization: Bearer <token>`.

@@ -1,5 +1,11 @@
 import { useMemo, useState } from "react";
-import { createFrontendConfig, errorMessage, flagshipPageHref, shortenUrl } from "./api.js";
+import {
+  createFrontendConfig,
+  errorMessage,
+  flagshipPageHref,
+  linksPageHref,
+  shortenUrl,
+} from "./api.js";
 import "./styles/app.css";
 
 function originHost(origin) {
@@ -148,6 +154,7 @@ export default function App() {
             </a>
             <a href="/about">Docs</a>
             <a href="/api/">API</a>
+            <a href={linksPageHref(config.homePath)}>Links</a>
             <a href={flagshipPageHref(config.homePath)}>Flagship</a>
           </nav>
           <p>
