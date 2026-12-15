@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import {
   encodeLinkValue,
   encodeRulesValue,
@@ -12,57 +13,90 @@ import type { WorkerSettings } from '../../../shared/types.ts'
 import { isValidCustomSlug, isValidUrl } from '../../../shared/validate.ts'
 import type { PayloadResult, ShortenBody, SlugResult } from './types.ts'
 
-export type PayloadValidator = (
-  body: ShortenBody,
-  request: Request,
-) => Promise<PayloadResult>
+export interface PayloadValidatorDependencies {
+  worker: WorkerSettings
+  reservedSlugSet: Set<string>
+  errorResponse: Responses['errorResponse']
+}
 
 function slugFrom(value: unknown): string | null {
   return value ? String(value) : null
 }
 
-export function createPayloadValidator({
-  worker,
-  reservedSlugSet,
-  errorResponse,
-}: {
-  worker: WorkerSettings
-  reservedSlugSet: Set<string>
-  errorResponse: Responses['errorResponse']
-}): PayloadValidator {
-  async function badRequest(
+const shortenMode = z.enum(['single', 'ab', 'ip'], {
+  error: 'Unknown mode. Use single, ab, or ip.',
+})
+
+const requiredUrl = z.unknown().refine((value) => Boolean(value), {
+  error: 'URL is required',
+})
+
+const singleUrl = requiredUrl.pipe(
+  z.custom<string>((value) => isValidUrl(value), {
+    error: 'Invalid URL format',
+  }),
+)
+
+export class PayloadValidator {
+  readonly worker: WorkerSettings
+  readonly reservedSlugSet: Set<string>
+  readonly errorResponse: Responses['errorResponse']
+
+  constructor(dependencies: PayloadValidatorDependencies) {
+    this.worker = dependencies.worker
+    this.reservedSlugSet = dependencies.reservedSlugSet
+    this.errorResponse = dependencies.errorResponse
+  }
+
+  validate(body: ShortenBody, request: Request): Promise<PayloadResult> {
+    const enabled = body.enabled !== false
+    const mode = shortenMode.safeParse(body.mode ?? 'single')
+    if (!mode.success) {
+      return this.badRequest(mode.error.issues[0]?.message ?? '', request)
+    }
+
+    if (mode.data === 'ab')
+      return this.validateSplitMode(body, request, enabled)
+    if (mode.data === 'ip') return this.validateIpMode(body, request, enabled)
+    return this.validateSingleMode(body, request, enabled)
+  }
+
+  private async badRequest(
     message: string,
     request: Request,
   ): Promise<{ error: Response }> {
-    return { error: await errorResponse(message, 400, request) }
+    return { error: await this.errorResponse(message, 400, request) }
   }
 
-  async function validateCustomSlug(
+  private async validateCustomSlug(
     customSlug: string | null,
     request: Request,
   ): Promise<SlugResult> {
     if (!customSlug) return { customSlug: null }
-    if (!worker.custom_link) {
-      return badRequest('Custom URLs are disabled', request)
+    if (!this.worker.custom_link) {
+      return this.badRequest('Custom URLs are disabled', request)
     }
-    if (!isValidCustomSlug(customSlug, worker, reservedSlugSet)) {
-      return badRequest('Invalid custom slug format', request)
+    if (!isValidCustomSlug(customSlug, this.worker, this.reservedSlugSet)) {
+      return this.badRequest('Invalid custom slug format', request)
     }
     return { customSlug }
   }
 
-  async function validateSplitMode(
+  private async validateSplitMode(
     body: ShortenBody,
     request: Request,
     enabled: boolean,
-  ) {
-    const slug = await validateCustomSlug(slugFrom(body.custom_slug), request)
+  ): Promise<PayloadResult> {
+    const slug = await this.validateCustomSlug(
+      slugFrom(body.custom_slug),
+      request,
+    )
     if (slug.error) return slug
     const checked = validateSplit(
       Array.isArray(body.variants) ? body.variants : [],
       body.fallback,
     )
-    if (!checked.ok) return badRequest(checked.errors.join(' '), request)
+    if (!checked.ok) return this.badRequest(checked.errors.join(' '), request)
     return {
       customSlug: slug.customSlug,
       routedValue: encodeSplitValue(
@@ -73,45 +107,53 @@ export function createPayloadValidator({
     }
   }
 
-  async function validateIpMode(
+  private async validateIpMode(
     body: ShortenBody,
     request: Request,
     enabled: boolean,
-  ) {
-    const slug = await validateCustomSlug(slugFrom(body.custom_slug), request)
+  ): Promise<PayloadResult> {
+    const slug = await this.validateCustomSlug(
+      slugFrom(body.custom_slug),
+      request,
+    )
     if (slug.error) return slug
     const fallbackCheck = validateFallback(body.fallback)
     if (!fallbackCheck.ok) {
-      return badRequest(fallbackCheck.errors.join(' '), request)
+      return this.badRequest(fallbackCheck.errors.join(' '), request)
     }
     const checked = validateIpRules(
       Array.isArray(body.rules) ? body.rules : [],
       fallbackCheck.fallback ?? body.url,
     )
-    if (!checked.ok) return badRequest(checked.errors.join(' '), request)
+    if (!checked.ok) return this.badRequest(checked.errors.join(' '), request)
     return {
       customSlug: slug.customSlug,
       routedValue: encodeRulesValue(checked.rules, checked.fallback, enabled),
     }
   }
 
-  async function validateSingleMode(
+  private async validateSingleMode(
     body: ShortenBody,
     request: Request,
     enabled: boolean,
   ): Promise<PayloadResult> {
     if (body.fallback) {
-      return badRequest(
+      return this.badRequest(
         'Single destinations have no fallback. A disabled link returns 404.',
         request,
       )
     }
 
-    const longUrl = body.url
-    if (!longUrl) return badRequest('URL is required', request)
-    if (!isValidUrl(longUrl)) return badRequest('Invalid URL format', request)
+    const url = singleUrl.safeParse(body.url)
+    if (!url.success) {
+      return this.badRequest(url.error.issues[0]?.message ?? '', request)
+    }
+    const longUrl = url.data
 
-    const slug = await validateCustomSlug(slugFrom(body.custom_slug), request)
+    const slug = await this.validateCustomSlug(
+      slugFrom(body.custom_slug),
+      request,
+    )
     if (slug.error) return slug
     if (!enabled) {
       return {
@@ -120,20 +162,5 @@ export function createPayloadValidator({
       }
     }
     return { longUrl, customSlug: slug.customSlug }
-  }
-
-  return async function validateShortenPayload(
-    body: ShortenBody,
-    request: Request,
-  ): Promise<PayloadResult> {
-    const mode = body.mode ?? 'single'
-    const enabled = body.enabled !== false
-
-    if (mode === 'ab') return validateSplitMode(body, request, enabled)
-    if (mode === 'ip') return validateIpMode(body, request, enabled)
-    if (mode !== 'single') {
-      return badRequest('Unknown mode. Use single, ab, or ip.', request)
-    }
-    return validateSingleMode(body, request, enabled)
   }
 }
