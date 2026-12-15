@@ -35,6 +35,8 @@ const config: ReturnType<typeof defineConfig> = defineConfig({
       CLOUDFLARE_ACCOUNT_ID: bindings.secret(),
       SPECIAL_REDIRECT_RULES: bindings.secret(),
       FRONTEND_HOME_PATH: bindings.secret(),
+      FRONTEND_URL: bindings.secret(),
+      FRONTEND_PAGES_BASE: bindings.secret(),
       SHORTEN_API_PATH: bindings.secret(),
       FLAGSHIP_API_TOKEN: bindings.secret(),
     },

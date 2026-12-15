@@ -296,8 +296,7 @@ shorten-url/
 │       ├── index.html      # Swagger UI for API docs
 │       └── openapi.yaml    # OpenAPI 3.1.0 specification
 ├── config/
-│   ├── config.ts            # Existing deployment template
-│   └── config.example.ts    # Configuration example
+│   └── config.ts            # Deployment configuration
 ├── cloudflare.config.ts          # cf Worker config and bindings
 ├── .github/                # GitHub workflows and templates
 ├── .gitignore              # Ignores local-only files
