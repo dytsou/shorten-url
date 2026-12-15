@@ -5,20 +5,14 @@ import type {
   RuntimeConfig,
   WorkerEnv,
 } from '../shared/types.ts'
-import { createRouteContext } from './context.ts'
-import { handleEarlyRequest } from './early.ts'
-import { handlePageRequest } from './page.ts'
+import { createAppServices } from './container.ts'
+import { buildApp } from './routes.ts'
 
 export type WorkerHandler = (
   request: Request,
   env?: WorkerEnv,
 ) => Promise<Response>
 
-/**
- * Compose the shared Worker request handler.
- *
- * Entrypoints provide only configuration overrides; route behavior lives here.
- */
 export function createWorkerHandler({
   config: fixedConfig,
   configOverrides = {},
@@ -32,14 +26,8 @@ export function createWorkerHandler({
     request: Request,
     env: WorkerEnv = {},
   ): Promise<Response> {
-    const ctx = createRouteContext({
-      request,
-      env,
-      config: fixedConfig || createRuntimeConfig(env, configOverrides),
-      flagshipAdapter,
-    })
-    const earlyResponse = await handleEarlyRequest(ctx)
-    if (earlyResponse) return earlyResponse
-    return handlePageRequest(ctx)
+    const config = fixedConfig || createRuntimeConfig(env, configOverrides)
+    const services = createAppServices({ env, config, flagshipAdapter })
+    return buildApp(services).fetch(request, env)
   }
 }

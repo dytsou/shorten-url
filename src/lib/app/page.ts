@@ -2,10 +2,22 @@ import {
   fetchFrontendAsset,
   isFrontendAssetPath,
 } from '../features/assets/service/assets.ts'
+import type { FlagRoutes } from '../features/flagship/handler/routes.ts'
+import type { Shortener } from '../features/shorten/service/index.ts'
 import { APP_GRANT, authorizeRequest, LOGIN_PATH } from '../middleware/auth.ts'
 import { isReadMethod } from '../shared/http.ts'
 import { isPathWithin } from '../shared/paths.ts'
-import type { RouteContext } from './early.ts'
+import type { WorkerEnv } from '../shared/types.ts'
+
+export interface PageRouteContext {
+  request: Request
+  requestURL: URL
+  env: WorkerEnv
+  shortener: Shortener
+  flagRoutes: FlagRoutes
+  homePath: string
+  shortenPath: string
+}
 
 function reservedPaths(homePath: string, shortenPath: string): string[] {
   return [homePath, shortenPath].filter(
@@ -21,7 +33,7 @@ function isApiPath(pathname: string, reserved: readonly string[]): boolean {
 }
 
 async function loginRedirectForHome(
-  ctx: RouteContext,
+  ctx: PageRouteContext,
 ): Promise<Response | null> {
   const { request, requestURL, env, homePath } = ctx
   if (requestURL.pathname !== homePath || !isReadMethod(request.method)) {
@@ -33,7 +45,9 @@ async function loginRedirectForHome(
   return Response.redirect(new URL(login, requestURL).href, 302)
 }
 
-async function handleStaticRoute(ctx: RouteContext): Promise<Response | null> {
+async function handleStaticRoute(
+  ctx: PageRouteContext,
+): Promise<Response | null> {
   const { request, requestURL, env, homePath } = ctx
   const { pathname } = requestURL
   switch (pathname) {
@@ -50,7 +64,9 @@ async function handleStaticRoute(ctx: RouteContext): Promise<Response | null> {
   }
 }
 
-export async function handlePageRequest(ctx: RouteContext): Promise<Response> {
+export async function handlePageRequest(
+  ctx: PageRouteContext,
+): Promise<Response> {
   const {
     request,
     requestURL,

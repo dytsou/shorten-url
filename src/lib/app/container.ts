@@ -1,4 +1,7 @@
-import { createFlagRoutes } from '../features/flagship/handler/routes.ts'
+import {
+  createFlagRoutes,
+  type FlagRoutes,
+} from '../features/flagship/handler/routes.ts'
 import {
   createFlagshipAdapter,
   type FlagshipAdapter,
@@ -19,12 +22,15 @@ import type {
   WorkerEnv,
   WorkerSettings,
 } from '../shared/types.ts'
-import type { RouteContext } from './early.ts'
 
-export interface AppRouteContext extends RouteContext {
-  authorize: (request: Request) => Promise<AuthResult>
+export interface AppServices {
+  homePath: string
+  shortenPath: string
   worker: WorkerSettings
+  shortener: Shortener
+  flagRoutes: FlagRoutes
   flagshipAdapter: FlagshipAdapter
+  authorize: (request: Request) => Promise<AuthResult>
 }
 
 function createAuthorizer(
@@ -52,17 +58,15 @@ function createAppShortener(env: WorkerEnv, config: RuntimeConfig): Shortener {
   })
 }
 
-export function createRouteContext({
-  request,
+export function createAppServices({
   env,
   config,
   flagshipAdapter,
 }: {
-  request: Request
   env: WorkerEnv
   config: RuntimeConfig
   flagshipAdapter?: FlagshipAdapter
-}): AppRouteContext {
+}): AppServices {
   const homePath = config.frontend.homePath || '/'
   const shortenPath = config.frontend.shortenPath || homePath
   const authorize = createAuthorizer(env, shortenPath)
@@ -76,15 +80,12 @@ export function createRouteContext({
     authorize,
   })
   return {
-    request,
-    requestURL: new URL(request.url),
-    env,
-    shortener,
-    flagRoutes,
     homePath,
     shortenPath,
-    authorize,
     worker: config.worker,
+    shortener,
+    flagRoutes,
     flagshipAdapter: adapter,
+    authorize,
   }
 }
