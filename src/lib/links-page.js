@@ -2,8 +2,6 @@ import { randomString, sha512 } from "./crypto.js";
 import { LOGIN_PATH, authorizeRequest } from "./auth.js";
 import { isValidCustomSlug } from "./validate.js";
 import {
-  MAX_IP_RULES,
-  MAX_VARIANTS,
   encodeLinkValue,
   encodeRulesValue,
   encodeSplitValue,
@@ -50,55 +48,56 @@ function blankDraft() {
     variants: [
       { url: "", weight: "50" },
       { url: "", weight: "50" },
-      { url: "", weight: "" },
-      { url: "", weight: "" },
     ],
-    rules: Array.from({ length: MAX_IP_RULES }, () => ({ cidr: "", url: "" })),
+    rules: [{ cidr: "", url: "" }],
     fallback: "",
   };
 }
 
 function draftFromLink(key, value) {
+  const link = parseLinkValue(value);
   const draft = blankDraft();
   draft.key = key;
-  const link = parseLinkValue(value);
   if (link.type === "single") {
     draft.mode = "single";
-    draft.variants[0] = { url: link.url, weight: "100" };
+    draft.variants = [{ url: link.url, weight: "100" }];
   } else if (link.type === "split") {
     draft.mode = "ab";
-    link.variants.slice(0, MAX_VARIANTS).forEach((variant, index) => {
-      draft.variants[index] = { url: variant.url, weight: String(variant.weight) };
-    });
+    draft.variants = link.variants.map((variant) => ({
+      url: variant.url,
+      weight: String(variant.weight),
+    }));
   } else {
     draft.mode = "rules";
-    link.rules.slice(0, MAX_IP_RULES).forEach((rule, index) => {
-      draft.rules[index] = { cidr: rule.cidr, url: rule.url };
-    });
+    draft.rules = link.rules.length
+      ? link.rules.map((rule) => ({ cidr: rule.cidr, url: rule.url }))
+      : [{ cidr: "", url: "" }];
     draft.fallback = link.fallback;
   }
-  draft.fallback = link.type === "rules" ? link.fallback : (link.fallback ?? "");
+  if (link.type !== "rules") draft.fallback = link.fallback ?? "";
   return draft;
 }
 
 function readDraft(form) {
-  const draft = blankDraft();
-  draft.mode = String(form.get("mode") ?? "ab");
-  draft.key = String(form.get("key") ?? "").trim();
-  for (let index = 0; index < MAX_VARIANTS; index += 1) {
-    draft.variants[index] = {
-      url: String(form.get(`url_${index + 1}`) ?? "").trim(),
-      weight: String(form.get(`weight_${index + 1}`) ?? "").trim(),
-    };
-  }
-  for (let index = 0; index < MAX_IP_RULES; index += 1) {
-    draft.rules[index] = {
-      cidr: String(form.get(`cidr_${index + 1}`) ?? "").trim(),
-      url: String(form.get(`rule_url_${index + 1}`) ?? "").trim(),
-    };
-  }
-  draft.fallback = String(form.get("fallback") ?? "").trim();
-  return draft;
+  const urls = form.getAll("url").map((value) => String(value).trim());
+  const weights = form.getAll("weight").map((value) => String(value).trim());
+  const cidrs = form.getAll("cidr").map((value) => String(value).trim());
+  const ruleUrls = form.getAll("rule_url").map((value) => String(value).trim());
+  const variantCount = Math.max(urls.length, weights.length, 1);
+  const ruleCount = Math.max(cidrs.length, ruleUrls.length, 1);
+  return {
+    mode: String(form.get("mode") ?? "ab"),
+    key: String(form.get("key") ?? "").trim(),
+    variants: Array.from({ length: variantCount }, (_, index) => ({
+      url: urls[index] ?? "",
+      weight: weights[index] ?? "",
+    })),
+    rules: Array.from({ length: ruleCount }, (_, index) => ({
+      cidr: cidrs[index] ?? "",
+      url: ruleUrls[index] ?? "",
+    })),
+    fallback: String(form.get("fallback") ?? "").trim(),
+  };
 }
 
 function isShortLinkKey(name, worker) {
@@ -133,19 +132,19 @@ function describeLink(value) {
 function pageHtml({ page, homePath, draft, editing, rows, nextCursor, notice, error }) {
   const variantRows = draft.variants
     .map(
-      (variant, index) => `
+      (variant) => `
         <div class="row">
-          <input name="url_${index + 1}" type="url" placeholder="https://example.com/a" value="${escapeHtml(variant.url)}" />
-          <input name="weight_${index + 1}" type="number" min="1" max="100" placeholder="%" value="${escapeHtml(variant.weight)}" />
+          <input name="url" type="url" placeholder="https://example.com/a" value="${escapeHtml(variant.url)}" />
+          <input name="weight" type="number" min="1" max="100" placeholder="%" value="${escapeHtml(variant.weight)}" />
         </div>`
     )
     .join("");
   const ruleRows = draft.rules
     .map(
-      (rule, index) => `
+      (rule) => `
         <div class="row">
-          <input name="cidr_${index + 1}" placeholder="203.0.113.0/24 or 2001:db8::/32" value="${escapeHtml(rule.cidr)}" />
-          <input name="rule_url_${index + 1}" type="url" placeholder="https://example.com/vip" value="${escapeHtml(rule.url)}" />
+          <input name="cidr" placeholder="203.0.113.0/24 or 2001:db8::/32" value="${escapeHtml(rule.cidr)}" />
+          <input name="rule_url" type="url" placeholder="https://example.com/vip" value="${escapeHtml(rule.url)}" />
         </div>`
     )
     .join("");
@@ -192,9 +191,13 @@ function pageHtml({ page, homePath, draft, editing, rows, nextCursor, notice, er
       table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; }
       th, td { text-align: left; vertical-align: top; padding: 8px; border-bottom: 1px solid #e4e4de; font-size: 14px; }
       .muted { color: #6b6b65; }
+      .on { color: #1d6b32; }
+      .off { color: #8a1c1c; }
       .actions { white-space: nowrap; }
       .actions form { display: inline; margin-left: 8px; }
+      .buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
       button { padding: 8px 14px; font: inherit; font-weight: 600; border: 0; border-radius: 6px; background: #1c1c1a; color: #f6f6f4; cursor: pointer; }
+      button.secondary { background: #e4e4de; color: #1c1c1a; }
       button.danger { background: #8a1c1c; color: #fff; }
       .notice { padding: 10px 12px; border-radius: 6px; background: #e4f1e6; }
       .error { padding: 10px 12px; border-radius: 6px; background: #f7dada; color: #7a1313; }
@@ -203,9 +206,12 @@ function pageHtml({ page, homePath, draft, editing, rows, nextCursor, notice, er
         .card, table, input, select { background: #1f1f1c; border-color: #6b6b65; }
         th, td { border-color: #33332f; }
         .muted { color: #a4a49c; }
+        .on { color: #7bd38f; }
+        .off { color: #ff9a9a; }
         .notice { background: #1f3a25; }
         .error { background: #4a1d1d; color: #ffd6d6; }
         button { background: #ecece8; color: #161614; }
+        button.secondary { background: #33332f; color: #ecece8; }
         button.danger { background: #b03a3a; color: #fff; }
       }
     </style>
@@ -231,11 +237,17 @@ function pageHtml({ page, homePath, draft, editing, rows, nextCursor, notice, er
           </select>
           <h2>Destinations (single and A/B)</h2>
           ${variantRows}
+          <div class="buttons">
+            <button type="submit" class="secondary" formaction="${escapeHtml(page)}/row" name="add" value="variant">+ Add destination</button>
+          </div>
           <h2>IP rules (first match wins)</h2>
           ${ruleRows}
+          <div class="buttons">
+            <button type="submit" class="secondary" formaction="${escapeHtml(page)}/row" name="add" value="rule">+ Add IP rule</button>
+          </div>
           <label for="fallback">Fallback (used when this link is disabled; for IP rules, also the default)</label>
           <input id="fallback" name="fallback" type="url" value="${escapeHtml(draft.fallback)}" />
-          <div style="margin-top: 14px"><button type="submit">Save link</button></div>
+          <div class="buttons"><button type="submit">Save link</button></div>
         </form>
       </section>
       <h2>Existing links</h2>
@@ -261,7 +273,7 @@ async function renderPage(ctx, options = {}, status = 200) {
   }
   const nextCursor = listed.list_complete ? "" : listed.cursor;
   let draft = options.draft ?? blankDraft();
-  let editing = Boolean(options.draft?.key && options.editing);
+  let editing = Boolean(options.editing);
   if (!options.draft && options.editKey) {
     const current = await kv.get(options.editKey);
     if (current !== null) {
@@ -289,6 +301,15 @@ async function releaseReverseIndex(kv, value, key) {
   if (link.type !== "single") return;
   const hash = await sha512(link.url);
   if ((await kv.get(hash)) === key) await kv.delete(hash);
+}
+
+async function addRow(ctx, request, env, form) {
+  const auth = await authorizeRequest(request, env, READ_GRANT);
+  if (!auth.ok) return new Response(auth.message, { status: auth.status });
+  const draft = readDraft(form);
+  if (String(form.get("add")) === "rule") draft.rules.push({ cidr: "", url: "" });
+  else draft.variants.push({ url: "", weight: "" });
+  return renderPage(ctx, { draft, editing: String(form.get("intent") ?? "create") === "update" });
 }
 
 async function saveLink(ctx, request, env, form) {
@@ -354,7 +375,8 @@ async function toggleLink(ctx, request, env, form) {
   const existing = await kv.get(key);
   if (existing === null)
     return redirect(`${page}?error=${encodeURIComponent("That link no longer exists.")}`);
-  const next = { ...parseLinkValue(existing), enabled: !parseLinkValue(existing).enabled };
+  const current = parseLinkValue(existing);
+  const next = { ...current, enabled: !current.enabled };
   if (!next.enabled) await releaseReverseIndex(kv, existing, key);
   await kv.put(key, encodeLinkValue(next));
   return redirect(
@@ -384,6 +406,7 @@ export async function handleLinksPage(
 
   if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
   const form = await request.formData();
+  if (url.pathname === `${page}/row`) return addRow(ctx, request, env, form);
   if (url.pathname === `${page}/save`) return saveLink(ctx, request, env, form);
   if (url.pathname === `${page}/delete`) return deleteLink(ctx, request, env, form);
   if (url.pathname === `${page}/toggle`) return toggleLink(ctx, request, env, form);

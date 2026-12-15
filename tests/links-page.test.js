@@ -21,8 +21,16 @@ function save(cookie, fields, origin = ORIGIN) {
   return new Request(`${ORIGIN}/shorten/links/save`, {
     method: "POST",
     headers: { cookie, origin, "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams(fields).toString(),
+    body: formBody(fields),
   });
+}
+
+function formBody(fields) {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(fields)) {
+    for (const item of [].concat(value)) params.append(name, item);
+  }
+  return params.toString();
 }
 
 function remove(cookie, key) {
@@ -67,7 +75,7 @@ describe("short-link management page", () => {
   it("creates a single destination", async () => {
     const { env, cookie } = await session();
     const response = await run(
-      save(cookie, { intent: "create", key: "promo", mode: "single", url_1: A, weight_1: "100" }),
+      save(cookie, { intent: "create", key: "promo", mode: "single", url: A, weight: "100" }),
       env
     );
     expect(response.status).toBe(303);
@@ -81,10 +89,8 @@ describe("short-link management page", () => {
         intent: "create",
         key: "campaign",
         mode: "ab",
-        url_1: A,
-        weight_1: "70",
-        url_2: B,
-        weight_2: "30",
+        url: [A, B],
+        weight: ["70", "30"],
       }),
       env
     );
@@ -105,8 +111,8 @@ describe("short-link management page", () => {
         intent: "create",
         key: "vip",
         mode: "rules",
-        cidr_1: "203.0.113.0/24",
-        rule_url_1: "https://vip.example/",
+        cidr: "203.0.113.0/24",
+        rule_url: "https://vip.example/",
         fallback: A,
       }),
       env
@@ -123,7 +129,7 @@ describe("short-link management page", () => {
     const { env, cookie } = await session();
     env.LINKS = createLinksKv({ promo: A });
     const response = await run(
-      save(cookie, { intent: "create", key: "promo", mode: "single", url_1: B, weight_1: "100" }),
+      save(cookie, { intent: "create", key: "promo", mode: "single", url: B, weight: "100" }),
       env
     );
     expect(response.status).toBe(409);
@@ -133,7 +139,7 @@ describe("short-link management page", () => {
   it("shows validation errors and keeps the draft", async () => {
     const { env, cookie } = await session();
     const response = await run(
-      save(cookie, { intent: "create", key: "bad", mode: "ab", url_1: A, weight_1: "0" }),
+      save(cookie, { intent: "create", key: "bad", mode: "ab", url: A, weight: "0" }),
       env
     );
     expect(response.status).toBe(400);
@@ -150,10 +156,8 @@ describe("short-link management page", () => {
         intent: "update",
         key: "promo",
         mode: "ab",
-        url_1: A,
-        weight_1: "50",
-        url_2: B,
-        weight_2: "50",
+        url: [A, B],
+        weight: ["50", "50"],
       }),
       env
     );
@@ -174,7 +178,7 @@ describe("short-link management page", () => {
     const response = await run(
       save(
         cookie,
-        { intent: "create", key: "x", mode: "single", url_1: A, weight_1: "100" },
+        { intent: "create", key: "x", mode: "single", url: A, weight: "100" },
         "https://attacker.example"
       ),
       env
@@ -204,5 +208,32 @@ describe("enable and disable on the management page", () => {
     });
     await run(toggle(cookie, "promo"), env);
     expect(await env.LINKS.get("promo")).toBe(A);
+  });
+});
+
+describe("adding rows on the management page", () => {
+  it("re-renders with one more blank destination row and saves nothing", async () => {
+    const { env, cookie } = await session();
+    env.LINKS = createLinksKv();
+    const body = new URLSearchParams();
+    body.set("intent", "create");
+    body.set("mode", "ab");
+    body.append("url", A);
+    body.append("url", B);
+    body.append("weight", "50");
+    body.append("weight", "50");
+    body.set("add", "variant");
+    const response = await run(
+      new Request(`${ORIGIN}/shorten/links/row`, {
+        method: "POST",
+        headers: { cookie, origin: ORIGIN, "content-type": "application/x-www-form-urlencoded" },
+        body: body.toString(),
+      }),
+      env
+    );
+    const html = await response.text();
+    expect(response.status).toBe(200);
+    expect(html.match(/name="url"/g)).toHaveLength(3);
+    expect(await env.LINKS.list()).toMatchObject({ keys: [] });
   });
 });

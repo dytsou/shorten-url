@@ -103,3 +103,27 @@ describe("creating routed short links with POST /", () => {
     expect(response.status).toBe(400);
   });
 });
+
+describe("no limit on destinations or IP rules", () => {
+  it("accepts more than four weighted destinations and more than five IP rules", async () => {
+    const { env, worker, headers } = await setup();
+    const variants = Array.from({ length: 6 }, (_, index) => ({
+      url: `https://v${index}.example/`,
+      weight: 10,
+    }));
+    const split = await worker(create(headers, { mode: "ab", custom_slug: "many", variants }), env);
+    expect(split.status).toBe(201);
+
+    const rules = Array.from({ length: 8 }, (_, index) => ({
+      cidr: `198.51.${index}.0/24`,
+      url: `https://r${index}.example/`,
+    }));
+    const ranged = await worker(
+      create(headers, { mode: "ip", custom_slug: "ranges", rules, url: A }),
+      env
+    );
+    expect(ranged.status).toBe(201);
+    const matched = await worker(visit("/ranges", { "cf-connecting-ip": "198.51.5.9" }), env);
+    expect(matched.headers.get("location")).toBe("https://r5.example/");
+  });
+});

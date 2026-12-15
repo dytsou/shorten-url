@@ -1,9 +1,7 @@
 import { isValidUrl } from "./validate.js";
 
 export const VISITOR_COOKIE = "shorten_url_visitor";
-export const MAX_VARIANTS = 4;
 export const MAX_WEIGHT = 100;
-export const MAX_IP_RULES = 5;
 
 export function singleLink(url, enabled = true, fallback = null) {
   return { type: "single", url, enabled, fallback };
@@ -115,7 +113,6 @@ export function validateVariants(rows) {
     variants.push({ url, weight });
   }
   if (variants.length === 0) errors.push("Add at least one destination URL.");
-  if (variants.length > MAX_VARIANTS) errors.push(`Use at most ${MAX_VARIANTS} destinations.`);
   return errors.length ? { ok: false, errors } : { ok: true, variants };
 }
 
@@ -144,7 +141,6 @@ export function validateIpRules(rows, fallbackUrl) {
   if (!fallback) errors.push("Set a default destination for visitors who match no rule.");
   else if (!isValidUrl(fallback)) errors.push(`Invalid default destination URL: ${fallback}`);
   if (rules.length === 0) errors.push("Add at least one IP rule.");
-  if (rules.length > MAX_IP_RULES) errors.push(`Use at most ${MAX_IP_RULES} IP rules.`);
   return errors.length ? { ok: false, errors } : { ok: true, rules, fallback };
 }
 

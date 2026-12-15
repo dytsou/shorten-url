@@ -257,7 +257,6 @@ components:
           description: Destination used when the link is disabled. For `ip` mode, also the default.
         variants:
           type: array
-          maxItems: 4
           items:
             type: object
             required: [url, weight]
@@ -271,7 +270,6 @@ components:
                 maximum: 100
         rules:
           type: array
-          maxItems: 5
           items:
             type: object
             required: [cidr, url]

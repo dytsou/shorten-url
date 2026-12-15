@@ -95,8 +95,8 @@ The Worker returns short URLs using the request's origin, so configure its publi
 `POST /` can create three kinds of short links. Each can have a `fallback` URL:
 
 - **Single** (`mode: "single"`, the default): `url` is the destination.
-- **A/B split** (`mode: "ab"`): `variants` is a list of up to four `{url, weight}` objects. Weights are whole numbers from 1 to 100. A visitor keeps the same destination through a `shorten_url_visitor` cookie.
-- **IP rules** (`mode: "ip"`): `rules` is a list of up to five `{cidr, url}` objects, IPv4 or IPv6, checked in order. The first match wins. Everyone else goes to `url` (the default, and also the fallback).
+- **A/B split** (`mode: "ab"`): `variants` is a list of `{url, weight}` objects. Weights are whole numbers from 1 to 100. A visitor keeps the same destination through a `shorten_url_visitor` cookie.
+- **IP rules** (`mode: "ip"`): `rules` is a list of `{cidr, url}` objects, IPv4 or IPv6, checked in order. The first match wins. Everyone else goes to `url` (the default, and also the fallback).
 
 Set `enabled: false` to create a link that is switched off. A disabled link redirects to its `fallback`, or returns 404 when it has none.
 
