@@ -1,0 +1,136 @@
+import { describe, expect, it } from 'vitest'
+import {
+  createFrontendConfig,
+  flagshipPageHref,
+  linksPageHref,
+  normalizePath,
+  shortenUrl,
+  workerUrl,
+} from '../frontend/src/api/index.ts'
+
+function response(body: unknown, status = 200) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    text: async () => JSON.stringify(body),
+  }
+}
+
+function documentWithMeta(values: Record<string, string>) {
+  return {
+    querySelector(selector: string) {
+      const name = selector.match(/meta\[name="([^"]+)"\]/)?.[1] ?? ''
+      const content = values[name]
+      return content === undefined ? null : { getAttribute: () => content }
+    },
+  }
+}
+
+describe('frontend API configuration', () => {
+  it('normalizes repeated trailing slashes in configured paths', () => {
+    expect(normalizePath('/shorten///')).toBe('/shorten')
+    expect(normalizePath('////')).toBe('/')
+  })
+
+  it('posts shortening to the production home path when the page is mounted at /shorten', () => {
+    const config = createFrontendConfig({
+      windowRef: {
+        location: { origin: 'https://short.example', pathname: '/shorten' },
+      },
+      documentRef: documentWithMeta({}),
+    })
+
+    expect(config.workerOrigin).toBe('https://short.example')
+    expect(config.homePath).toBe('/shorten')
+    expect(config.shortenApiPath).toBe('/shorten')
+    expect(workerUrl(config.shortenApiPath, config)).toBe(
+      'https://short.example/shorten',
+    )
+  })
+
+  it('uses the configured Worker origin without confusing a GitHub Pages path for a route', () => {
+    const config = createFrontendConfig({
+      windowRef: {
+        location: {
+          origin: 'https://pages.example',
+          pathname: '/shorten-url/',
+        },
+      },
+      documentRef: documentWithMeta({
+        'shorten-url-worker-origin': 'https://worker.example',
+      }),
+    })
+
+    expect(config.workerOrigin).toBe('https://worker.example')
+    expect(config.homePath).toBe('/')
+    expect(workerUrl('/shorten', config)).toBe('https://worker.example/shorten')
+  })
+
+  it('keeps frontend and settings API paths rooted at /', () => {
+    const config = createFrontendConfig({
+      windowRef: {
+        location: { origin: 'http://localhost:8787', pathname: '/' },
+      },
+      documentRef: documentWithMeta({}),
+    })
+
+    expect(config.homePath).toBe('/')
+    expect(config.shortenApiPath).toBe('/')
+  })
+
+  it('falls back to the current origin when the public origin is invalid', () => {
+    const config = createFrontendConfig({
+      windowRef: {
+        location: { origin: 'https://pages.example', pathname: '/' },
+      },
+      env: { VITE_WORKER_ORIGIN: 'javascript:alert(1)' },
+    })
+
+    expect(config.workerOrigin).toBe('https://pages.example')
+    expect(config.workerOriginConfigured).toBe(true)
+  })
+})
+
+describe('frontend API calls', () => {
+  it('posts the shortener payload with the session cookie, not a Bearer header', async () => {
+    const config = {
+      workerOrigin: 'https://worker.example',
+      shortenApiPath: '/',
+    }
+    const calls: Array<{
+      url: string
+      options: { headers: Record<string, string>; body: string }
+    }> = []
+    const shortUrl = await shortenUrl(
+      { url: ' https://example.com/path ', customSlug: ' launch ' },
+      config,
+      async (url, options) => {
+        calls.push({ url, options: options as never })
+        return response({ short_url: 'https://worker.example/launch' }, 201)
+      },
+    )
+
+    expect(shortUrl).toBe('https://worker.example/launch')
+    expect(calls[0]?.url).toBe('https://worker.example/')
+    expect(calls[0]?.options.headers.Authorization).toBeUndefined()
+    expect(JSON.parse(calls[0]?.options.body ?? '{}')).toEqual({
+      url: 'https://example.com/path',
+      custom_slug: 'launch',
+    })
+  })
+})
+
+describe('Flagship page link', () => {
+  it('follows the app path', () => {
+    expect(flagshipPageHref('/shorten')).toBe('/shorten/flagship')
+    expect(flagshipPageHref('/shorten/')).toBe('/shorten/flagship')
+    expect(flagshipPageHref('/')).toBe('/flagship')
+  })
+})
+
+describe('Links page link', () => {
+  it('follows the app path', () => {
+    expect(linksPageHref('/shorten')).toBe('/shorten/links')
+    expect(linksPageHref('/')).toBe('/links')
+  })
+})

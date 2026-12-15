@@ -67,6 +67,21 @@
       }
     }
   },
+  "overrides": [
+    {
+      "includes": ["**/*.ts"],
+      "formatter": {
+        "lineWidth": 80
+      },
+      "javascript": {
+        "formatter": {
+          "quoteStyle": "single",
+          "semicolons": "asNeeded",
+          "trailingCommas": "all"
+        }
+      }
+    }
+  ],
   "assist": {
     "enabled": true,
     "actions": {

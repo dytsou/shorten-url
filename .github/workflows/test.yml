@@ -7,7 +7,7 @@ on:
       - "frontend/**"
       - "package.json"
       - "pnpm-lock.yaml"
-      - "vitest.config.js"
+      - "vitest.config.ts"
       - "tests/**"
   pull_request:
     paths:
@@ -15,7 +15,7 @@ on:
       - "frontend/**"
       - "package.json"
       - "pnpm-lock.yaml"
-      - "vitest.config.js"
+      - "vitest.config.ts"
       - "tests/**"
   workflow_dispatch:
 
@@ -44,6 +44,9 @@ jobs:
 
       - name: Lint and format check
         run: pnpm run check:ci
+
+      - name: Typecheck
+        run: pnpm run typecheck
 
       - name: Run tests
         run: pnpm test

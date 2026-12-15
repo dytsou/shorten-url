@@ -19,7 +19,7 @@ A URL shortener built with Cloudflare Workers, Cloudflare KV, and a responsive R
 - **API Documentation**: Static Swagger UI with an OpenAPI 3.1 specification
 - **Worker Observability**: Structured logs and traces are supported
 
-The Worker does not implement click analytics, per-IP rate limiting, or blocked-domain lists. The similarly named settings in `config/config.js` are not used by the current Worker.
+The Worker does not implement click analytics, per-IP rate limiting, or blocked-domain lists. The similarly named settings in `config/config.ts` are not used by the current Worker.
 
 ## Quick Start
 
@@ -112,7 +112,7 @@ Shortening (`POST` to the home path: `POST /` by default, `POST /shorten` when `
 3. Sign in at `/admin/login` with the owner token, then issue member tokens on `/admin/manage/`. Members can create links and manage the shortening flag. Only owners can open `/admin/`.
 4. Open the app. Without a session, the browser shows a token page at `/auth`. After the token is verified, the browser keeps it in an HttpOnly cookie and returns you to the app. API clients can send the same token as `Authorization: Bearer <token>`.
 
-Grants for owner and member tokens are defined in `src/lib/auth.js`. Revoke a token on `/admin/manage/`; revocation reaches every location within about a minute.
+Grants for owner and member tokens are defined in `src/lib/auth.ts`. Revoke a token on `/admin/manage/`; revocation reaches every location within about a minute.
 
 ## ⚙️ Configuration Options
 
@@ -175,11 +175,11 @@ Grants for owner and member tokens are defined in `src/lib/auth.js`. Revoke a to
 pnpm exec cf workers secrets update SAFE_BROWSING_API_KEY
 ```
 
-The Worker reads this secret at runtime. The key is not stored in `config/config.js`.
+The Worker reads this secret at runtime. The key is not stored in `config/config.ts`.
 
 ### Analytics Integration
 
-Click analytics is not implemented, and the `analytics` object in `config/config.js` is not used by the Worker. Cloudflare Worker logs and traces are enabled in `cloudflare.config.ts`.
+Click analytics is not implemented, and the `analytics` object in `config/config.ts` is not used by the Worker. Cloudflare Worker logs and traces are enabled in `cloudflare.config.ts`.
 
 ### Custom Error Pages
 
@@ -281,8 +281,8 @@ The Worker combines built-in defaults with non-secret bindings in `cloudflare.co
 shorten-url/
 ├── src/
 │   ├── lib/                 # Validation, routes, KV, assets, and observability
-│   ├── worker.js            # Production Worker entrypoint
-│   └── worker.example.js    # Example Worker entrypoint
+│   ├── worker.ts            # Production Worker entrypoint
+│   └── worker.example.ts    # Example Worker entrypoint
 ├── frontend/               # React product UI, about-page template, and build configuration
 ├── docs/
 │   ├── index.html          # Documentation site homepage
@@ -291,8 +291,8 @@ shorten-url/
 │       ├── index.html      # Swagger UI for API docs
 │       └── openapi.yaml    # OpenAPI 3.1.0 specification
 ├── config/
-│   ├── config.js            # Existing deployment template
-│   └── config.example.js    # Configuration example
+│   ├── config.ts            # Existing deployment template
+│   └── config.example.ts    # Configuration example
 ├── cloudflare.config.ts          # cf Worker config and bindings
 ├── .github/                # GitHub workflows and templates
 ├── .gitignore              # Ignores local-only files
@@ -320,7 +320,7 @@ shorten-url/
 
 **Worker deployment fails:**
 
-- Confirm `src/worker.js`, `cloudflare.config.ts`, and `frontend/` are present
+- Confirm `src/worker.ts`, `cloudflare.config.ts`, and `frontend/` are present
 - Build the frontend so `frontend/dist/index.html` exists
 - Ensure the `LINKS` KV namespace ID in `cloudflare.config.ts` is valid
 - Ensure KV namespace ID is correct
