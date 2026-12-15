@@ -14,6 +14,23 @@ import {
 } from './normalize.ts'
 import type { ConditionInput, Obj } from './types.ts'
 
+function isConditionText(value: unknown): boolean {
+  return (
+    typeof value === 'string' &&
+    value.trim() !== '' &&
+    value.length <= MAX_CONDITION_VALUE_LENGTH
+  )
+}
+
+function isConditionList(value: unknown): boolean {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.length <= MAX_CONDITION_VALUES &&
+    value.every(isConditionText)
+  )
+}
+
 export function validateCondition(condition: unknown, errors: string[]): void {
   const allowedFields = new Set(['attribute', 'operator', 'value'])
   if (
@@ -36,24 +53,10 @@ export function validateCondition(condition: unknown, errors: string[]): void {
   }
 
   if (ARRAY_OPERATORS.has(item.operator)) {
-    if (
-      !Array.isArray(item.value) ||
-      item.value.length === 0 ||
-      item.value.length > MAX_CONDITION_VALUES ||
-      item.value.some(
-        (value: unknown) =>
-          typeof value !== 'string' ||
-          !value.trim() ||
-          value.length > MAX_CONDITION_VALUE_LENGTH,
-      )
-    ) {
+    if (!isConditionList(item.value)) {
       errors.push('in and not_in conditions need a list of non-empty values')
     }
-  } else if (
-    typeof item.value !== 'string' ||
-    !item.value.trim() ||
-    item.value.length > MAX_CONDITION_VALUE_LENGTH
-  ) {
+  } else if (!isConditionText(item.value)) {
     errors.push(
       'rule condition values must be non-empty strings up to 256 characters',
     )

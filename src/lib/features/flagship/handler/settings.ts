@@ -22,10 +22,32 @@ export interface FlagManagement {
   handle(request: Request, route: string): Promise<Response>
 }
 
+const CURRENT_VERSION_REQUIRED = 'A current version is required'
+
 function json(response: Responses, payload: unknown, status = 200): Response {
   const result = response.jsonResponse(payload, status)
   result.headers.set('cache-control', 'no-store')
   return result
+}
+
+function jsonError(
+  responses: Responses,
+  status: number,
+  message: string,
+): Response {
+  return json(responses, { status, message }, status)
+}
+
+function invalidDefinition(responses: Responses, errors: string[]): Response {
+  return jsonError(responses, 400, errors.join('; '))
+}
+
+function expectedVersion(value: unknown): string | null {
+  return typeof value === 'string' && value ? value : null
+}
+
+function payloadTooLarge(): FlagshipManagementError {
+  return new FlagshipManagementError('Payload too large', 413)
 }
 
 function publicFlag(flag: unknown): PublicFlag | null {
@@ -40,11 +62,10 @@ function publicFlag(flag: unknown): PublicFlag | null {
 
 async function readJson(request: Request): Promise<unknown> {
   const length = Number(request.headers.get('content-length') || 0)
-  if (length > MAX_BODY_BYTES)
-    throw new FlagshipManagementError('Payload too large', 413)
+  if (length > MAX_BODY_BYTES) throw payloadTooLarge()
   const text = await request.text()
   if (new TextEncoder().encode(text).byteLength > MAX_BODY_BYTES) {
-    throw new FlagshipManagementError('Payload too large', 413)
+    throw payloadTooLarge()
   }
   try {
     return JSON.parse(text)
@@ -82,15 +103,8 @@ export function createFlagManagement({
   }
 
   async function handleCreateFlag(request: Request): Promise<Response> {
-    const body = await readJson(request)
-    const validated = validateFlagDefinition(body)
-    if (!validated.ok) {
-      return json(
-        responses,
-        { status: 400, message: validated.errors.join('; ') },
-        400,
-      )
-    }
+    const validated = validateFlagDefinition(await readJson(request))
+    if (!validated.ok) return invalidDefinition(responses, validated.errors)
     const result = await adapter.createFlag(validated.value)
     return json(responses, { flag: publicFlag(result) }, 201)
   }
@@ -100,23 +114,12 @@ export function createFlagManagement({
       expectedUpdatedAt?: unknown
       [field: string]: unknown
     }
-    if (typeof expectedUpdatedAt !== 'string' || !expectedUpdatedAt) {
-      return json(
-        responses,
-        { status: 409, message: 'A current version is required' },
-        409,
-      )
-    }
+    const version = expectedVersion(expectedUpdatedAt)
+    if (!version) return jsonError(responses, 409, CURRENT_VERSION_REQUIRED)
     const validated = validateFlagDefinition(definition)
-    if (!validated.ok) {
-      return json(
-        responses,
-        { status: 400, message: validated.errors.join('; ') },
-        400,
-      )
-    }
+    if (!validated.ok) return invalidDefinition(responses, validated.errors)
     const result = await adapter.saveFlag(validated.value, {
-      expectedUpdatedAt,
+      expectedUpdatedAt: version,
     })
     return json(responses, { flag: publicFlag(result) })
   }
@@ -125,18 +128,13 @@ export function createFlagManagement({
     const { expectedUpdatedAt } = (await readJson(request)) as {
       expectedUpdatedAt?: unknown
     }
-    if (typeof expectedUpdatedAt !== 'string' || !expectedUpdatedAt) {
-      return json(
-        responses,
-        { status: 409, message: 'A current version is required' },
-        409,
-      )
-    }
+    const version = expectedVersion(expectedUpdatedAt)
+    if (!version) return jsonError(responses, 409, CURRENT_VERSION_REQUIRED)
     const current = await adapter.getFlag(SHORTENING_FLAG_KEY)
     const definition = fromProviderFlag(current)
     if (!definition)
       throw new FlagshipManagementError('Invalid Flagship definition', 502)
-    const result = await adapter.publishFlag(definition, expectedUpdatedAt)
+    const result = await adapter.publishFlag(definition, version)
     return json(responses, { flag: publicFlag(result) })
   }
 
@@ -149,22 +147,14 @@ export function createFlagManagement({
     if (route.startsWith('publish:') && request.method === 'POST') {
       return handlePublishFlag(request)
     }
-    return json(
-      responses,
-      { status: 404, message: 'Settings route not found' },
-      404,
-    )
+    return jsonError(responses, 404, 'Settings route not found')
   }
 
   async function handle(request: Request, route: string): Promise<Response> {
     const authorization = await authorize(request)
     if (!authorization.ok) {
       log('warn', 'flagship.settings_denied', { reason: authorization.reason })
-      return json(
-        responses,
-        { status: authorization.status, message: authorization.message },
-        authorization.status,
-      )
+      return jsonError(responses, authorization.status, authorization.message)
     }
 
     try {
@@ -172,11 +162,7 @@ export function createFlagManagement({
     } catch (error) {
       logError('flagship.settings_failed', error, { route })
       const failure = safeError(error)
-      return json(
-        responses,
-        { status: failure.status, message: failure.message },
-        failure.status,
-      )
+      return jsonError(responses, failure.status, failure.message)
     }
   }
 
