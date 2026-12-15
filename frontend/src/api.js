@@ -1,12 +1,5 @@
-export const DEFAULT_SETTINGS_PATH = "/settings";
 export const DEFAULT_SHORTEN_PATH = "/";
-export const WORKSPACE_TABS = [
-  { id: "shorten", label: "Shorten" },
-  { id: "settings", label: "Flagship" },
-];
-
 const FALLBACK_ORIGIN = "http://localhost";
-const LOCAL_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 
 function firstNonEmpty(...values) {
   return values.find((value) => typeof value === "string" && value.trim())?.trim() || "";
@@ -42,14 +35,6 @@ function normalizeOrigin(value, fallback) {
   }
 }
 
-function isLocalOrigin(origin) {
-  try {
-    return LOCAL_HOSTNAMES.has(new URL(origin).hostname);
-  } catch {
-    return false;
-  }
-}
-
 function stripTrailingSlashes(pathname) {
   let end = pathname.length;
   while (end > 0 && pathname[end - 1] === "/") end -= 1;
@@ -67,17 +52,6 @@ export function normalizePath(value, fallback = "/") {
   } catch {
     return fallback;
   }
-}
-
-export function nextWorkspaceTab(activeTab, key) {
-  if (key === "Home") return WORKSPACE_TABS[0].id;
-  if (key === "End") return WORKSPACE_TABS.at(-1).id;
-  if (!["ArrowLeft", "ArrowRight"].includes(key)) return null;
-
-  const currentIndex = WORKSPACE_TABS.findIndex(({ id }) => id === activeTab);
-  const direction = key === "ArrowRight" ? 1 : -1;
-  const nextIndex = (currentIndex + direction + WORKSPACE_TABS.length) % WORKSPACE_TABS.length;
-  return WORKSPACE_TABS[nextIndex].id;
 }
 
 export function createFrontendConfig({
@@ -101,13 +75,6 @@ export function createFrontendConfig({
     ),
     defaultHomePath
   );
-  const settingsPath = normalizePath(
-    firstNonEmpty(
-      readEnv(env, "VITE_WORKER_SETTINGS_PATH"),
-      readMeta(documentRef, "shorten-url-settings-path")
-    ),
-    DEFAULT_SETTINGS_PATH
-  );
   const shortenApiPath = normalizePath(
     firstNonEmpty(
       readEnv(env, "VITE_WORKER_SHORTEN_PATH"),
@@ -120,9 +87,7 @@ export function createFrontendConfig({
   return {
     workerOrigin,
     workerOriginConfigured: Boolean(configuredOrigin),
-    isLocalDevelopment: isLocalOrigin(currentOrigin) && !configuredOrigin,
     homePath,
-    settingsPath,
     shortenApiPath,
   };
 }
@@ -131,11 +96,6 @@ export function workerUrl(path, config) {
   const workerOrigin = config?.workerOrigin || FALLBACK_ORIGIN;
   const normalizedPath = normalizePath(path, "/");
   return new URL(normalizedPath, `${workerOrigin}/`).href;
-}
-
-export function settingsApiUrl(endpoint, config) {
-  const suffix = String(endpoint || "").startsWith("/") ? endpoint : `/${endpoint}`;
-  return workerUrl(`${config.settingsPath}/api${suffix}`, config);
 }
 
 export class WorkerApiError extends Error {
@@ -212,43 +172,7 @@ export async function shortenUrl({ url, customSlug }, config, fetchImpl = global
   return result.short_url;
 }
 
-export async function loadSettings(config, fetchImpl = globalThis.fetch) {
-  const flags = await requestJson(settingsApiUrl("/flags", config), { fetchImpl });
-  const flag = Array.isArray(flags?.flags)
-    ? flags.flags.find((candidate) => candidate?.key === "shorten-routing") || null
-    : null;
-  return { flag };
-}
-
-export async function createShorteningFlag(definition, config, fetchImpl = globalThis.fetch) {
-  return requestJson(settingsApiUrl("/flag", config), {
-    fetchImpl,
-    method: "POST",
-    body: definition,
-  });
-}
-
-export async function updateShorteningFlag(
-  definition,
-  expectedUpdatedAt,
-  config,
-  fetchImpl = globalThis.fetch
-) {
-  return requestJson(settingsApiUrl("/flag/shorten-routing", config), {
-    fetchImpl,
-    method: "PUT",
-    body: { ...definition, expectedUpdatedAt },
-  });
-}
-
-export async function publishShorteningFlag(
-  expectedUpdatedAt,
-  config,
-  fetchImpl = globalThis.fetch
-) {
-  return requestJson(settingsApiUrl("/flag/shorten-routing/publish", config), {
-    fetchImpl,
-    method: "POST",
-    body: { expectedUpdatedAt },
-  });
+export function flagshipPageHref(homePath = "/") {
+  const base = String(homePath || "/").replace(/\/+$/, "");
+  return `${base}/flagship`;
 }

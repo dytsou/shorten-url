@@ -2,7 +2,10 @@ import { createFlagshipAdapter } from "./flagship.js";
 import { SHORTENING_FLAG_KEY, fromProviderFlag, validateFlagDefinition } from "./feature-toggle.js";
 import { LOGIN_PATH, authorizeRequest } from "./auth.js";
 
-export const FLAGSHIP_PAGE_PATH = "/flagship";
+export function flagshipPagePath(homePath = "/") {
+  const base = String(homePath || "/").replace(/\/+$/, "");
+  return `${base}/flagship`;
+}
 
 const READ_GRANT = { method: "GET", path: "/settings/api/flags" };
 const CREATE_GRANT = { method: "POST", path: "/settings/api/flag" };
@@ -46,7 +49,7 @@ function redirect(location) {
   return new Response(null, { status: 303, headers: { Location: location } });
 }
 
-function pageHtml({ flag, draft, expectedUpdatedAt, notice, error, loadError }) {
+function pageHtml({ page, homePath, flag, draft, expectedUpdatedAt, notice, error, loadError }) {
   const status = flag
     ? `Live flag: ${flag.enabled ? "enabled" : "disabled"}. Last updated ${escapeHtml(flag.updatedAt || "unknown")}.`
     : "No shorten-routing flag yet. Save a definition to create it.";
@@ -83,7 +86,7 @@ function pageHtml({ flag, draft, expectedUpdatedAt, notice, error, loadError }) 
   </head>
   <body>
     <main>
-      <p><a href="/shorten">← Shorten URL</a></p>
+      <p><a href="${escapeHtml(homePath)}">← Shorten URL</a></p>
       <h1>Flagship · <code>shorten-routing</code></h1>
       ${notice ? `<p class="notice" role="status">${escapeHtml(notice)}</p>` : ""}
       ${error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : ""}
@@ -91,7 +94,7 @@ function pageHtml({ flag, draft, expectedUpdatedAt, notice, error, loadError }) 
       ${
         loadError
           ? ""
-          : `<form method="post" action="${FLAGSHIP_PAGE_PATH}/save">
+          : `<form method="post" action="${escapeHtml(page)}/save">
         <input type="hidden" name="expectedUpdatedAt" value="${escapeHtml(expectedUpdatedAt ?? "")}" />
         <label for="definition"><strong>Definition (JSON)</strong></label>
         <textarea id="definition" name="definition" rows="26" spellcheck="false">${escapeHtml(draft)}</textarea>
@@ -99,7 +102,7 @@ function pageHtml({ flag, draft, expectedUpdatedAt, notice, error, loadError }) 
           <button type="submit">${flag ? "Save draft" : "Create flag"}</button>
         </div>
       </form>
-      <form class="publish" method="post" action="${FLAGSHIP_PAGE_PATH}/publish">
+      <form class="publish" method="post" action="${escapeHtml(page)}/publish">
         <input type="hidden" name="expectedUpdatedAt" value="${escapeHtml(expectedUpdatedAt ?? "")}" />
         <div class="actions">
           <button type="submit" ${canPublish ? "" : "disabled"}>Publish</button>
@@ -112,11 +115,11 @@ function pageHtml({ flag, draft, expectedUpdatedAt, notice, error, loadError }) 
 `;
 }
 
-async function renderPage(adapter, options = {}, status = 200) {
+async function renderPage(ctx, options = {}, status = 200) {
   let flag = null;
   let loadError = "";
   try {
-    const flags = await adapter.listFlags();
+    const flags = await ctx.adapter.listFlags();
     const providerFlag =
       (Array.isArray(flags) ? flags : [flags]).find((item) => item?.key === SHORTENING_FLAG_KEY) ??
       null;
@@ -137,6 +140,8 @@ async function renderPage(adapter, options = {}, status = 200) {
   const expectedUpdatedAt = options.expectedUpdatedAt ?? flag?.updatedAt ?? "";
   return new Response(
     pageHtml({
+      page: ctx.page,
+      homePath: ctx.homePath,
       flag,
       draft,
       expectedUpdatedAt,
@@ -151,15 +156,17 @@ async function renderPage(adapter, options = {}, status = 200) {
 export async function handleFlagshipPage(
   request,
   env,
-  { adapter = createFlagshipAdapter(env) } = {}
+  { adapter = createFlagshipAdapter(env), homePath = "/" } = {}
 ) {
   const url = new URL(request.url);
   const path = url.pathname;
+  const page = flagshipPagePath(homePath);
+  const ctx = { adapter, page, homePath };
 
-  if (path === FLAGSHIP_PAGE_PATH && (request.method === "GET" || request.method === "HEAD")) {
+  if (path === page && (request.method === "GET" || request.method === "HEAD")) {
     const auth = await authorizeRequest(request, env, READ_GRANT);
-    if (!auth.ok) return redirect(`${LOGIN_PATH}?next=${encodeURIComponent(FLAGSHIP_PAGE_PATH)}`);
-    return renderPage(adapter, {
+    if (!auth.ok) return redirect(`${LOGIN_PATH}?next=${encodeURIComponent(page)}`);
+    return renderPage(ctx, {
       notice: url.searchParams.get("notice") ?? "",
       error: url.searchParams.get("error") ?? "",
     });
@@ -170,7 +177,7 @@ export async function handleFlagshipPage(
   const form = await request.formData();
   const expectedUpdatedAt = String(form.get("expectedUpdatedAt") ?? "");
 
-  if (path === `${FLAGSHIP_PAGE_PATH}/save`) {
+  if (path === `${page}/save`) {
     const auth = await authorizeRequest(
       request,
       env,
@@ -184,46 +191,42 @@ export async function handleFlagshipPage(
       parsed = JSON.parse(draft);
     } catch {
       return renderPage(
-        adapter,
+        ctx,
         { draft, expectedUpdatedAt, error: "The definition is not valid JSON." },
         400
       );
     }
     const validated = validateFlagDefinition(parsed);
     if (!validated.ok) {
-      return renderPage(
-        adapter,
-        { draft, expectedUpdatedAt, error: validated.errors.join("; ") },
-        400
-      );
+      return renderPage(ctx, { draft, expectedUpdatedAt, error: validated.errors.join("; ") }, 400);
     }
     try {
       if (expectedUpdatedAt) await adapter.saveFlag(validated.value, { expectedUpdatedAt });
       else await adapter.createFlag(validated.value);
     } catch (error) {
       return renderPage(
-        adapter,
+        ctx,
         { draft, expectedUpdatedAt, error: messageFor(error) },
         statusFor(error)
       );
     }
-    return redirect(`${FLAGSHIP_PAGE_PATH}?notice=${encodeURIComponent("Draft saved.")}`);
+    return redirect(`${page}?notice=${encodeURIComponent("Draft saved.")}`);
   }
 
-  if (path === `${FLAGSHIP_PAGE_PATH}/publish`) {
+  if (path === `${page}/publish`) {
     const auth = await authorizeRequest(request, env, PUBLISH_GRANT);
     if (!auth.ok) return new Response(auth.message, { status: auth.status });
     if (!expectedUpdatedAt) {
-      return renderPage(adapter, { error: "Load the flag before publishing." }, 400);
+      return renderPage(ctx, { error: "Load the flag before publishing." }, 400);
     }
     try {
       const definition = fromProviderFlag(await adapter.getFlag(SHORTENING_FLAG_KEY));
       if (!definition) throw new Error("The saved Flagship definition is invalid");
       await adapter.publishFlag(definition, expectedUpdatedAt);
     } catch (error) {
-      return renderPage(adapter, { expectedUpdatedAt, error: messageFor(error) }, statusFor(error));
+      return renderPage(ctx, { expectedUpdatedAt, error: messageFor(error) }, statusFor(error));
     }
-    return redirect(`${FLAGSHIP_PAGE_PATH}?notice=${encodeURIComponent("Published.")}`);
+    return redirect(`${page}?notice=${encodeURIComponent("Published.")}`);
   }
 
   return new Response("Not found", { status: 404 });

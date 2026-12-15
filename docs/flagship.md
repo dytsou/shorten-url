@@ -28,7 +28,8 @@ existing shortening page and redirect behavior.
    `PATTERN_SECRET`, and bind the `TOKENS` KV namespace. See Access Tokens in
    the README for issuing owner and member tokens.
 4. Deploy the Worker. Operators sign in with a member or owner token and open
-   `/flagship`, the server-rendered management page. It has no client-side routing.
+   `/shorten/flagship` (the app path plus `/flagship`), the server-rendered management
+   page. It has no client-side routing.
 
 When the built `frontend/` app is deployed to GitHub Pages or another static
 host, set its `shorten-url-worker-origin` meta tag to the public Worker origin.

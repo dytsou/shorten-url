@@ -45,25 +45,30 @@ function post(path, token, fields, origin = ORIGIN) {
 
 describe("server-rendered Flagship page", () => {
   it("sends a visitor without a session to the token page", async () => {
-    const response = await handleFlagshipPage(new Request(`${ORIGIN}/flagship`), createAuthEnv(), {
-      adapter: adapter(),
-    });
+    const response = await handleFlagshipPage(
+      new Request(`${ORIGIN}/shorten/flagship`),
+      createAuthEnv(),
+      {
+        adapter: adapter(),
+        homePath: "/shorten",
+      }
+    );
     expect(response.status).toBe(303);
-    expect(response.headers.get("location")).toBe("/auth?next=%2Fflagship");
+    expect(response.headers.get("location")).toBe("/auth?next=%2Fshorten%2Fflagship");
   });
 
   it("renders the live definition and its version for a member session", async () => {
     const env = createAuthEnv();
     const token = await mintToken(env, "member");
     const response = await handleFlagshipPage(
-      new Request(`${ORIGIN}/flagship`, { headers: sessionHeaders(token) }),
+      new Request(`${ORIGIN}/shorten/flagship`, { headers: sessionHeaders(token) }),
       env,
-      { adapter: adapter() }
+      { adapter: adapter(), homePath: "/shorten" }
     );
     const html = await response.text();
     expect(response.status).toBe(200);
-    expect(html).toContain('action="/flagship/save"');
-    expect(html).toContain('action="/flagship/publish"');
+    expect(html).toContain('action="/shorten/flagship/save"');
+    expect(html).toContain('action="/shorten/flagship/publish"');
     expect(html).toContain('name="expectedUpdatedAt" value="2026-12-01T00:00:00.000Z"');
     expect(html).toContain("https://short.example/control");
   });
@@ -73,12 +78,12 @@ describe("server-rendered Flagship page", () => {
     const token = await mintToken(env, "member");
     const flagship = adapter();
     const response = await handleFlagshipPage(
-      post("/flagship/save", token, {
+      post("/shorten/flagship/save", token, {
         expectedUpdatedAt: providerFlag.updated_at,
         definition: "{nope",
       }),
       env,
-      { adapter: flagship }
+      { adapter: flagship, homePath: "/shorten" }
     );
     expect(response.status).toBe(400);
     expect(await response.text()).toContain("not valid JSON");
@@ -90,15 +95,15 @@ describe("server-rendered Flagship page", () => {
     const token = await mintToken(env, "member");
     const flagship = adapter();
     const response = await handleFlagshipPage(
-      post("/flagship/save", token, {
+      post("/shorten/flagship/save", token, {
         expectedUpdatedAt: providerFlag.updated_at,
         definition: JSON.stringify(definition),
       }),
       env,
-      { adapter: flagship }
+      { adapter: flagship, homePath: "/shorten" }
     );
     expect(response.status).toBe(303);
-    expect(response.headers.get("location")).toMatch(/^\/flagship\?notice=/);
+    expect(response.headers.get("location")).toMatch(/^\/shorten\/flagship\?notice=/);
     expect(flagship.saveFlag).toHaveBeenCalledWith(
       expect.objectContaining({ key: "shorten-routing" }),
       {
@@ -112,12 +117,12 @@ describe("server-rendered Flagship page", () => {
     const token = await mintToken(env, "member");
     const flagship = adapter();
     await handleFlagshipPage(
-      post("/flagship/save", token, {
+      post("/shorten/flagship/save", token, {
         expectedUpdatedAt: "",
         definition: JSON.stringify(definition),
       }),
       env,
-      { adapter: flagship }
+      { adapter: flagship, homePath: "/shorten" }
     );
     expect(flagship.createFlag).toHaveBeenCalledTimes(1);
     expect(flagship.saveFlag).not.toHaveBeenCalled();
@@ -134,12 +139,12 @@ describe("server-rendered Flagship page", () => {
         ),
     });
     const response = await handleFlagshipPage(
-      post("/flagship/save", token, {
+      post("/shorten/flagship/save", token, {
         expectedUpdatedAt: "old",
         definition: JSON.stringify(definition),
       }),
       env,
-      { adapter: flagship }
+      { adapter: flagship, homePath: "/shorten" }
     );
     const html = await response.text();
     expect(response.status).toBe(409);
@@ -152,10 +157,11 @@ describe("server-rendered Flagship page", () => {
     const token = await mintToken(env, "member");
     const flagship = adapter();
     const response = await handleFlagshipPage(
-      post("/flagship/publish", token, { expectedUpdatedAt: "" }),
+      post("/shorten/flagship/publish", token, { expectedUpdatedAt: "" }),
       env,
       {
         adapter: flagship,
+        homePath: "/shorten",
       }
     );
     expect(response.status).toBe(400);
@@ -167,9 +173,9 @@ describe("server-rendered Flagship page", () => {
     const token = await mintToken(env, "member");
     const flagship = adapter();
     const response = await handleFlagshipPage(
-      post("/flagship/publish", token, { expectedUpdatedAt: providerFlag.updated_at }),
+      post("/shorten/flagship/publish", token, { expectedUpdatedAt: providerFlag.updated_at }),
       env,
-      { adapter: flagship }
+      { adapter: flagship, homePath: "/shorten" }
     );
     expect(response.status).toBe(303);
     expect(flagship.publishFlag).toHaveBeenCalledWith(
@@ -184,15 +190,26 @@ describe("server-rendered Flagship page", () => {
     const flagship = adapter();
     const response = await handleFlagshipPage(
       post(
-        "/flagship/save",
+        "/shorten/flagship/save",
         token,
         { expectedUpdatedAt: providerFlag.updated_at, definition: JSON.stringify(definition) },
         "https://attacker.example"
       ),
       env,
-      { adapter: flagship }
+      { adapter: flagship, homePath: "/shorten" }
     );
     expect(response.status).toBe(403);
     expect(flagship.saveFlag).not.toHaveBeenCalled();
+  });
+  it("serves the page at /flagship when the app is at the root", async () => {
+    const env = createAuthEnv();
+    const token = await mintToken(env, "member");
+    const response = await handleFlagshipPage(
+      new Request(`${ORIGIN}/flagship`, { headers: sessionHeaders(token) }),
+      env,
+      { adapter: adapter(), homePath: "/" }
+    );
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain('action="/flagship/save"');
   });
 });

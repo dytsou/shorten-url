@@ -6,7 +6,7 @@ import {
   isAdminPath,
 } from "./auth.js";
 import { handleLoginRequest } from "./pat-login.js";
-import { FLAGSHIP_PAGE_PATH, handleFlagshipPage } from "./flagship-page.js";
+import { flagshipPagePath, handleFlagshipPage } from "./flagship-page.js";
 import { fetchFrontendAsset, isFrontendAssetPath } from "./assets.js";
 import { createFlagRoutes } from "./flag-routes.js";
 import { createFlagshipAdapter } from "./flagship.js";
@@ -32,11 +32,9 @@ async function handleEarlyRequest({
 
   if (isAdminPath(requestURL.pathname)) return handleAdminRequest(request, env);
   if (requestURL.pathname === LOGIN_PATH) return handleLoginRequest(request, env, homePath);
-  if (
-    requestURL.pathname === FLAGSHIP_PAGE_PATH ||
-    requestURL.pathname.startsWith(`${FLAGSHIP_PAGE_PATH}/`)
-  ) {
-    return handleFlagshipPage(request, env);
+  const flagshipPage = flagshipPagePath(homePath);
+  if (requestURL.pathname === flagshipPage || requestURL.pathname.startsWith(`${flagshipPage}/`)) {
+    return handleFlagshipPage(request, env, { homePath });
   }
   if (request.method === "POST") {
     const authorization = await authorize(request);
