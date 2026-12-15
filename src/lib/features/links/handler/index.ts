@@ -1,4 +1,5 @@
 import { authorizeRequest, LOGIN_PATH } from '../../../middleware/auth.ts'
+import { linksPagePath } from '../../../shared/paths.ts'
 import type { WorkerEnv, WorkerSettings } from '../../../shared/types.ts'
 import {
   addRow,
@@ -9,11 +10,6 @@ import {
 } from './actions.ts'
 import { READ_GRANT } from './constants.ts'
 import { type PageContext, renderPage } from './render.ts'
-
-export function linksPagePath(homePath = '/'): string {
-  const base = String(homePath || '/').replace(/\/+$/, '')
-  return `${base}/links`
-}
 
 export async function handleLinksPage(
   request: Request,
