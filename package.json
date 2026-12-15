@@ -43,9 +43,9 @@
   "devDependencies": {
     "@cloudflare/vite-plugin": "2.0.3",
     "cf": "1.1.0",
-    "prettier": "^3.9.10",
+    "prettier": "^3.10.3",
     "vite": "8.4.2",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@12.20.0",
   "files": [
