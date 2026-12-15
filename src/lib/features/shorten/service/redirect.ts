@@ -1,11 +1,12 @@
+import { readCookie } from '../../../shared/cookies.ts'
 import {
   clientIp,
+  type LinkStore,
   matchIpRule,
   type ParsedLink,
   parseLinkValue,
   pickVariant,
   type RulesLink,
-  readCookie,
   type SplitLink,
   splitBuckets,
   VISITOR_COOKIE,
@@ -16,16 +17,21 @@ import { isUrlSafe } from '../../../shared/safety.ts'
 import type { Endpoints, WorkerSettings } from '../../../shared/types.ts'
 import type { RoutingSwitchesLike } from './types.ts'
 
-export type RedirectHandler = (
-  request: Request,
-  path: string,
-  params: string,
-  suffix?: string | null,
-) => Promise<Response>
-
 interface Resolution {
   destination: string | null
   setCookie: string | null
+}
+
+export interface RedirectDependencies {
+  worker: WorkerSettings
+  endpoints: Endpoints
+  store: LinkStore
+  routingSwitches: RoutingSwitchesLike
+  notFound: () => Promise<Response> | Response
+  fetchInterstitial: (
+    url: string | null,
+    destination: string,
+  ) => Promise<Response>
 }
 
 function redirectResponse(
@@ -96,61 +102,71 @@ function resolveLink(
   return Promise.resolve({ destination: link.url, setCookie: null })
 }
 
-export function createRedirectHandler({
-  worker,
-  endpoints,
-  kv,
-  routingSwitches,
-  notFound,
-  fetchInterstitial,
-}: {
-  worker: WorkerSettings
-  endpoints: Endpoints
-  kv: KVNamespace
-  routingSwitches: RoutingSwitchesLike
-  notFound: () => Promise<Response> | Response
-  fetchInterstitial: (
+export class RedirectService {
+  readonly worker: WorkerSettings
+  readonly endpoints: Endpoints
+  readonly store: LinkStore
+  readonly routingSwitches: RoutingSwitchesLike
+  readonly notFound: () => Promise<Response> | Response
+  readonly fetchInterstitial: (
     url: string | null,
     destination: string,
   ) => Promise<Response>
-}): RedirectHandler {
-  return function handleShortUrlRedirect(request, path, params, suffix = null) {
+
+  constructor(dependencies: RedirectDependencies) {
+    this.worker = dependencies.worker
+    this.endpoints = dependencies.endpoints
+    this.store = dependencies.store
+    this.routingSwitches = dependencies.routingSwitches
+    this.notFound = dependencies.notFound
+    this.fetchInterstitial = dependencies.fetchInterstitial
+  }
+
+  handle(
+    request: Request,
+    path: string,
+    params: string,
+    suffix: string | null = null,
+  ): Promise<Response> {
     return traceSpan('redirect', async (span) => {
       const key = suffix ? `${path}/${suffix}` : path
       if (span.isTraced) span.setAttribute('shortlink.key', key || '')
 
-      if (!key) return notFound()
+      if (!key) return this.notFound()
 
-      const value = await kv.get(key)
+      const value = await this.store.get(key)
       if (!value) {
         log('info', 'redirect.not_found', { key })
-        return notFound()
+        return this.notFound()
       }
 
       const link = parseLinkValue(value)
       if (!link.enabled) {
         log('info', 'redirect.disabled', { key })
-        return notFound()
+        return this.notFound()
       }
 
       const { destination, setCookie } = await resolveLink(
         link,
         request,
         key,
-        routingSwitches,
+        this.routingSwitches,
       )
-      if (!destination) return notFound()
+      if (!destination) return this.notFound()
       const target = params ? destination + params : destination
 
       if (
-        worker.safe_browsing_api_key &&
-        !(await isUrlSafe(target, worker, endpoints))
+        this.worker.safe_browsing_api_key &&
+        !(await isUrlSafe(target, this.worker, this.endpoints))
       ) {
         log('warn', 'redirect.unsafe_url', { key })
-        return fetchInterstitial(endpoints.safeBrowsingWarning, target)
+        return this.fetchInterstitial(
+          this.endpoints.safeBrowsingWarning,
+          target,
+        )
       }
-      if (worker.no_ref === 'on') {
-        return fetchInterstitial(endpoints.noRefPage, target)
+      if (this.worker.no_ref === 'on') {
+        return this.fetchInterstitial(this.endpoints.noRefPage, target)
       }
       log('info', 'redirect.success', { key, kind: link.type })
       return redirectResponse(target, setCookie)
