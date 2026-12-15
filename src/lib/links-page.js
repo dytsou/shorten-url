@@ -231,6 +231,9 @@ const switchToggle = css`
   & input:checked + span::after {
     transform: translateX(20px);
   }
+  & input:disabled {
+    cursor: default;
+  }
   & input:focus-visible + span {
     outline: 2px solid #1d6b32;
     outline-offset: 2px;
@@ -654,6 +657,10 @@ async function pageHtml({ page, homePath, draft, editing, rows, nextCursor, noti
                         title="Set by the other destinations; not editable"
                         ><output id="fallback-weight">${remaining}</output>%</span
                       >
+                      <span class="${switchToggle}" title="The fallback is always on">
+                        <input type="checkbox" checked disabled aria-label="Fallback always on" />
+                        <span></span>
+                      </span>
                     </div>
                   </div>
                 </section>

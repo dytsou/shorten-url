@@ -55,4 +55,14 @@ describe("destination and IP rule switches", () => {
     expect(html).not.toMatch(/value="198\.51\.100\.0\/24"\s+readonly/);
     expect(html.match(/name="rule_on"/g)).toHaveLength(2);
   });
+
+  it("shows the fallback with an always-on switch that cannot be turned off", async () => {
+    const html = await editPage(
+      "campaign",
+      encodeSplitValue([{ url: "https://a.example/", weight: 50 }], true, "https://c.example/")
+    );
+    expect(html).toMatch(
+      /<input\s+type="checkbox"\s+checked\s+disabled\s+aria-label="Fallback always on"/
+    );
+  });
 });
