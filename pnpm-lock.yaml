@@ -186,7 +186,7 @@ importers:
     dependencies:
       '@dytsou/pattern':
         specifier: 2.0.4
-        version: 2.0.4(hono@4.13.23)
+        version: 2.0.4(hono@4.13.27)
       '@noble/hashes':
         specifier: 2.4.0
         version: 2.4.0
@@ -194,8 +194,8 @@ importers:
         specifier: 2.0.2
         version: 2.0.2
       hono:
-        specifier: 4.13.23
-        version: 4.13.23
+        specifier: 4.13.27
+        version: 4.13.27
       ipaddr.js:
         specifier: 2.5.0
         version: 2.5.0
@@ -1136,8 +1136,8 @@ packages:
     resolution: {integrity: sha512-GJFyXMzBJ0PsoY25fwFlo/M8emO5n0w5U6GO3bCFD/5mwuxxOwptAacGM4seBPEe3A7pATofYDbdjB/xNtXTFw==}
     engines: {node: '>=20.20.0'}
 
-  hono@4.13.23:
-    resolution: {integrity: sha512-OS90dj7dcsftEEWCOef8jRbnHE5lbrOq0hNRqjSyPsOnaGZvvfof1KS05hQNb4kUOCfDq1mG3PmHoX37DMnHQg==}
+  hono@4.13.27:
+    resolution: {integrity: sha512-5C6wX4P3eIpQpE7bLNu5ED904q9OrKPP4DkXBlu/PAW20332ttTi/bbZF9j5PC60g7jkSxe6BOzkB6XLciq2mQ==}
     engines: {node: '>=16.9.0'}
 
   hookable@6.1.2:
@@ -1710,9 +1710,9 @@ snapshots:
     dependencies:
       '@jridgewell/trace-mapping': 0.3.9
 
-  '@dytsou/pattern@2.0.4(hono@4.13.23)':
+  '@dytsou/pattern@2.0.4(hono@4.13.27)':
     optionalDependencies:
-      hono: 4.13.23
+      hono: 4.13.27
 
   '@emnapi/runtime@1.11.3':
     dependencies:
@@ -2172,7 +2172,7 @@ snapshots:
     dependencies:
       resolve-pkg-maps: 1.0.0
 
-  hono@4.13.23: {}
+  hono@4.13.27: {}
 
   hookable@6.1.2: {}
 

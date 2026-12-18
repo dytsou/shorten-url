@@ -87,7 +87,7 @@
     "@dytsou/pattern": "2.0.4",
     "@noble/hashes": "2.4.0",
     "cookie": "2.0.2",
-    "hono": "4.13.23",
+    "hono": "4.13.27",
     "ipaddr.js": "2.5.0",
     "nanoid": "6.0.2",
     "react": "^18.3.1",
