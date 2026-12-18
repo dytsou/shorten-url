@@ -39,8 +39,7 @@ export interface ValidationFailure {
 }
 
 export type FlagValidation =
-  | { ok: true; errors: []; value: FlagDefinition }
-  | ValidationFailure
+  { ok: true; errors: []; value: FlagDefinition } | ValidationFailure
 
 export interface FlagEvaluation {
   outcome: 'matched' | 'unmatched' | 'unpublished'

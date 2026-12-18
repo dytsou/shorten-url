@@ -17,8 +17,7 @@ export interface Grant {
 }
 
 export type AuthResult =
-  | { ok: true }
-  | { ok: false; status: number; message: string; reason: string }
+  { ok: true } | { ok: false; status: number; message: string; reason: string }
 
 export type AuthPattern = ReturnType<typeof createPattern>
 

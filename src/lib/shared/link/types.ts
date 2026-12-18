@@ -33,8 +33,7 @@ export interface RulesLink {
 export type ParsedLink = SingleLink | SplitLink | RulesLink
 
 export type Validation<T extends object> =
-  | ({ ok: true } & T)
-  | { ok: false; errors: string[] }
+  ({ ok: true } & T) | { ok: false; errors: string[] }
 
 export interface LinkJson {
   kind?: unknown
