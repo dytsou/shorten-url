@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createFlagRoutes } from '../src/lib/features/flagship/handler/routes.ts'
-import type { FlagshipAdapter } from '../src/lib/features/flagship/service/index.ts'
-import type { AuthResult } from '../src/lib/middleware/auth.ts'
-import type { Responses } from '../src/lib/shared/responses.ts'
+import { createFlagRoutes } from '../src/features/flagship/handler/routes.ts'
+import type { FlagshipAdapter } from '../src/features/flagship/service/index.ts'
+import type { AuthResult } from '../src/middleware/auth.ts'
+import type { Responses } from '../src/shared/responses.ts'
 
 const allowAll = () =>
   vi.fn().mockResolvedValue({ ok: true } satisfies AuthResult)

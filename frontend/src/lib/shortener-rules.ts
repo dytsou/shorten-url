@@ -1,11 +1,8 @@
 import {
   validateIpRules,
   validateSplit,
-} from '../../../src/lib/shared/link/validation.ts'
-import {
-  isValidCustomSlug,
-  isValidUrl,
-} from '../../../src/lib/shared/validate.ts'
+} from '../../../src/shared/link/validation.ts'
+import { isValidCustomSlug, isValidUrl } from '../../../src/shared/validate.ts'
 import type { IpRuleInput, SplitDestinationInput } from '../api/index.ts'
 import type { SlugRules } from './slug-rules.ts'
 

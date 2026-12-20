@@ -3,8 +3,8 @@ import {
   createRoutingSwitches,
   switchIsForcedToFallback,
   switchProviderFlag,
-} from '../src/lib/features/routing-switches/service/switches.ts'
-import type { FlagshipBinding, WorkerEnv } from '../src/lib/shared/types.ts'
+} from '../src/features/routing-switches/service/switches.ts'
+import type { FlagshipBinding, WorkerEnv } from '../src/shared/types.ts'
 
 function binding(details: unknown) {
   return { getObjectDetails: vi.fn().mockResolvedValue(details) }

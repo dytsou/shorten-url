@@ -116,7 +116,7 @@ Shortening (`POST` to the home path: `POST /` by default, `POST /shorten` when `
 3. Sign in at `/admin/login` with the owner token, then issue member tokens on `/admin/manage/`. Members can create links and manage the shortening flag. Only owners can open `/admin/`.
 4. Open the app. Without a session, the browser shows a token page at `/auth`. After the token is verified, the browser keeps it in an HttpOnly cookie and returns you to the app. API clients can send the same token as `Authorization: Bearer <token>`.
 
-Grants for owner and member tokens are defined in `src/lib/middleware/auth.ts`. Revoke a token on `/admin/manage/`; revocation reaches every location within about a minute.
+Grants for owner and member tokens are defined in `src/middleware/auth.ts`. Revoke a token on `/admin/manage/`; revocation reaches every location within about a minute.
 
 ## ⚙️ Configuration Options
 

@@ -1,5 +1,5 @@
-import { createAuthPattern } from '../../src/lib/middleware/auth.ts'
-import type { WorkerEnv } from '../../src/lib/shared/types.ts'
+import { createAuthPattern } from '../../src/middleware/auth.ts'
+import type { WorkerEnv } from '../../src/shared/types.ts'
 
 export const TEST_PATTERN_SECRET = 'test-pattern-secret-0123456789abcdef'
 

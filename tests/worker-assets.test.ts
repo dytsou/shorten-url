@@ -7,11 +7,11 @@ import {
   type Mock,
   vi,
 } from 'vitest'
-import { createWorkerHandler } from '../src/lib/app/index.ts'
-import { isFrontendAssetPath } from '../src/lib/features/assets/service/assets.ts'
-import type { FlagshipAdapter } from '../src/lib/features/flagship/service/index.ts'
-import { createResponses } from '../src/lib/shared/responses.ts'
-import type { ConfigOverrides, WorkerEnv } from '../src/lib/shared/types.ts'
+import { createWorkerHandler } from '../src/app/index.ts'
+import { isFrontendAssetPath } from '../src/features/assets/service/assets.ts'
+import type { FlagshipAdapter } from '../src/features/flagship/service/index.ts'
+import { createResponses } from '../src/shared/responses.ts'
+import type { ConfigOverrides, WorkerEnv } from '../src/shared/types.ts'
 import {
   createAssetsBinding,
   createWorkerEnvironment,
