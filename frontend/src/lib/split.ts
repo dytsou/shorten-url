@@ -14,9 +14,18 @@ export function blankRule(): IpRuleInput {
   return { cidr: '', url: '', enabled: true }
 }
 
-export function fallbackWeight(destinations: SplitDestinationInput[]): number {
-  const used = destinations
+export function enabledWeightTotal(
+  destinations: SplitDestinationInput[],
+): number {
+  return destinations
     .filter((destination) => destination.enabled)
     .reduce((sum, destination) => sum + (Number(destination.weight) || 0), 0)
-  return MAX_WEIGHT - used
+}
+
+export function fallbackWeight(destinations: SplitDestinationInput[]): number {
+  return MAX_WEIGHT - enabledWeightTotal(destinations)
+}
+
+export function isOverweight(destinations: SplitDestinationInput[]): boolean {
+  return enabledWeightTotal(destinations) > MAX_WEIGHT
 }
