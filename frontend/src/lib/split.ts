@@ -25,7 +25,3 @@ export function enabledWeightTotal(
 export function fallbackWeight(destinations: SplitDestinationInput[]): number {
   return MAX_WEIGHT - enabledWeightTotal(destinations)
 }
-
-export function isOverweight(destinations: SplitDestinationInput[]): boolean {
-  return enabledWeightTotal(destinations) > MAX_WEIGHT
-}

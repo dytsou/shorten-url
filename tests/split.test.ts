@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   enabledWeightTotal,
   fallbackWeight,
-  isOverweight,
 } from '../frontend/src/lib/split.ts'
 
 function destination(weight: string, enabled = true) {
@@ -24,15 +23,7 @@ describe('A/B weights on the shorten page', () => {
     expect(enabledWeightTotal([destination(''), destination('abc')])).toBe(0)
   })
 
-  it('is not overweight at exactly 100%', () => {
-    const rows = [destination('60'), destination('40')]
-    expect(fallbackWeight(rows)).toBe(0)
-    expect(isOverweight(rows)).toBe(false)
-  })
-
-  it('is overweight once the enabled destinations pass 100%', () => {
-    const rows = [destination('60'), destination('50')]
-    expect(fallbackWeight(rows)).toBe(-10)
-    expect(isOverweight(rows)).toBe(true)
+  it('leaves no fallback weight at exactly 100%', () => {
+    expect(fallbackWeight([destination('60'), destination('40')])).toBe(0)
   })
 })

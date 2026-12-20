@@ -1,5 +1,4 @@
 import { type FormEvent, useRef, useState } from 'react'
-import { z } from 'zod'
 import {
   type AdvancedInput,
   errorMessage,
@@ -10,12 +9,16 @@ import {
 } from '../api/index.ts'
 import { copyText } from '../lib/clipboard.ts'
 import {
+  hasTypedInput,
+  type ShortenRuleInput,
+  shortenProblems,
+} from '../lib/shortener-rules.ts'
+import {
   blankDestination,
   blankRule,
   type DestinationRow,
   fallbackWeight,
   type IpRuleRow,
-  isOverweight,
 } from '../lib/split.ts'
 
 interface RequestFailure {
@@ -26,11 +29,6 @@ interface RequestFailure {
 
 export type AdvancedMode = AdvancedInput['mode']
 
-const destinationInput = z
-  .string()
-  .trim()
-  .min(1, { error: 'Paste a destination URL first.' })
-
 export interface ShortenerController {
   longUrl: string
   customSlug: string
@@ -38,6 +36,8 @@ export interface ShortenerController {
   busy: boolean
   copied: boolean
   error: string
+  problems: string[]
+  typed: boolean
   advanced: boolean
   advancedMode: AdvancedMode
   destinations: DestinationRow[]
@@ -137,17 +137,21 @@ export function useShortener(config: FrontendConfig): ShortenerController {
     setRules((current) => current.filter((_, position) => position !== index))
   }
 
+  const rulesInput: ShortenRuleInput = {
+    advanced,
+    mode: advancedMode,
+    url: longUrl,
+    destinations,
+    rules,
+    fallback,
+  }
+  const problems = shortenProblems(rulesInput)
+  const typed = hasTypedInput(rulesInput)
+
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
     if (busy) return
-    if (advanced && advancedMode === 'ab' && isOverweight(destinations)) return
-    if (!advanced) {
-      const destination = destinationInput.safeParse(longUrl)
-      if (!destination.success) {
-        setError(destination.error.issues[0]?.message ?? '')
-        return
-      }
-    }
+    if (problems.length > 0) return
 
     setBusy(true)
     setCopied(false)
@@ -190,6 +194,8 @@ export function useShortener(config: FrontendConfig): ShortenerController {
     busy,
     copied,
     error,
+    problems,
+    typed,
     advanced,
     advancedMode,
     destinations,
