@@ -21,6 +21,18 @@ export class AdminApiError extends Error {
   }
 }
 
+// The URL of one action under a page path, on this origin. The query is parsed
+// and written back, so the request cannot leave the page's own path or origin.
+export function pageUrl(page: string, action: string, query = ''): string {
+  const origin = window.location.origin
+  const url = new URL(`${page}/${action}`, origin)
+  if (url.origin !== origin || !url.pathname.startsWith(`${page}/`)) {
+    throw new AdminApiError('The request is outside this page.', 400)
+  }
+  url.search = new URLSearchParams(query).toString()
+  return `${url.pathname}${url.search}`
+}
+
 async function answer<T>(response: Response, fallback: string): Promise<T> {
   const body: unknown = await response.json().catch(() => null)
   if (!response.ok) {
@@ -30,68 +42,78 @@ async function answer<T>(response: Response, fallback: string): Promise<T> {
   return body as T
 }
 
-function getJson<T>(url: string, fallback: string): Promise<T> {
-  return fetch(url, {
+async function getJson<T>(url: string, fallback: string): Promise<T> {
+  const response = await fetch(url, {
     headers: { Accept: 'application/json' },
     credentials: 'same-origin',
-  }).then((response) => answer<T>(response, fallback))
+  })
+  return answer<T>(response, fallback)
 }
 
-function postForm<T>(
+async function postForm<T>(
   url: string,
   fields: FormData,
   fallback: string,
 ): Promise<T> {
-  return fetch(url, {
+  const response = await fetch(url, {
     method: 'POST',
     body: fields,
     headers: { Accept: 'application/json' },
     credentials: 'same-origin',
-  }).then((response) => answer<T>(response, fallback))
+  })
+  return answer<T>(response, fallback)
 }
 
-export function fetchLinksPage(
+export async function fetchLinksPage(
   page: string,
   search: string,
 ): Promise<LinksPage> {
   return getJson<LinksPage>(
-    `${page}/api${search}`,
+    pageUrl(page, 'api', search),
     'Links could not be loaded.',
   )
 }
 
-export function toggleLink(
+// Loads the next page into the browser cache. A failure here costs nothing.
+export function prefetchLinksPage(page: string, query: string): void {
+  void fetch(pageUrl(page, 'api', query), {
+    headers: { Accept: 'application/json' },
+    credentials: 'same-origin',
+  }).catch(() => undefined)
+}
+
+export async function toggleLink(
   page: string,
   key: string,
   search: string,
 ): Promise<LinkToggleResult> {
   return postForm<LinkToggleResult>(
-    `${page}/toggle`,
+    pageUrl(page, 'toggle'),
     positionForm(key, search),
     'The link could not be changed.',
   )
 }
 
-export function deleteLink(
+export async function deleteLink(
   page: string,
   key: string,
   search: string,
 ): Promise<LinkDeleteResult> {
   return postForm<LinkDeleteResult>(
-    `${page}/delete`,
+    pageUrl(page, 'delete'),
     positionForm(key, search),
     'The link could not be deleted.',
   )
 }
 
-export function fetchSwitches(page: string): Promise<SwitchesPage> {
+export async function fetchSwitches(page: string): Promise<SwitchesPage> {
   return getJson<SwitchesPage>(
-    `${page}/api`,
+    pageUrl(page, 'api'),
     'Routing switches could not be loaded.',
   )
 }
 
-export function setSwitch(
+export async function setSwitch(
   page: string,
   kind: string,
   forceFallback: boolean,
@@ -100,7 +122,7 @@ export function setSwitch(
   fields.set('kind', kind)
   fields.set('forceFallback', forceFallback ? 'true' : 'false')
   return postForm<SwitchResult>(
-    `${page}/switch`,
+    pageUrl(page, 'switch'),
     fields,
     'The switch could not be changed.',
   )

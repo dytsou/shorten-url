@@ -8,6 +8,7 @@ import {
   fieldHelp,
   formActions,
   labelNote,
+  sectionLabel,
   selectInput,
   shortenCard,
   slugInput,
@@ -28,7 +29,11 @@ export function ShortenForm({ shorten, hostLabel }: Readonly<ShortenFormProps>) 
     <form className={String(shortenCard)} onSubmit={(event) => void shorten.submit(event)}>
       <div className={String(fieldGroup)}>
         <div className={String(fieldHeader)}>
-          <label htmlFor={shorten.advanced ? undefined : "long-url"}>Destination URL</label>
+          {shorten.advanced ? (
+            <span className={String(sectionLabel)}>Destination URL</span>
+          ) : (
+            <label htmlFor="long-url">Destination URL</label>
+          )}
           <label className={String(advancedToggle)}>
             <input
               type="checkbox"
@@ -96,9 +101,7 @@ export function ShortenForm({ shorten, hostLabel }: Readonly<ShortenFormProps>) 
           <p className={String(fieldHelp)}>Leave blank to generate a short key automatically.</p>
         </div>
         {shorten.typed && shorten.problems.length > 0 && (
-          <p className={String(statusError)} role="status">
-            {shorten.problems[0]}
-          </p>
+          <output className={String(statusError)}>{shorten.problems[0]}</output>
         )}
         <button
           className={joinClasses(buttonPrimary, buttonWide)}

@@ -15,9 +15,21 @@ import {
 } from "../styles/admin.ts";
 import { joinClasses } from "../styles/classes.ts";
 
+// The text under a switch: why it cannot be read, or where its links go.
+export function switchStateText(disabled: boolean, forceFallback: boolean): string {
+  if (disabled) return "Status unavailable until Flagship responds.";
+  if (forceFallback) return "Off. Every link of this type sends visitors to its fallback.";
+  return "On. Links route as configured.";
+}
+
+function switchStateClass(disabled: boolean, forceFallback: boolean): string {
+  if (disabled) return String(muted);
+  return String(forceFallback ? statusOff : statusOn);
+}
+
 // The routing switches. Each switch flips one kind of short link between its
 // destinations and its fallback.
-export function FlagshipPage({ page, home }: { page: string; home: string }) {
+export function FlagshipPage({ page, home }: Readonly<{ page: string; home: string }>) {
   const [state, setState] = useState<SwitchesPage | null>(null);
   const [loadError, setLoadError] = useState("");
   const popout = usePopout();
@@ -82,23 +94,19 @@ function SwitchCard({
   row,
   disabled,
   onFlip,
-}: {
+}: Readonly<{
   row: SwitchRecord;
   disabled: boolean;
   onFlip: () => void;
-}) {
-  const stateText = disabled
-    ? "Status unavailable until Flagship responds."
-    : row.forceFallback
-      ? "Off. Every link of this type sends visitors to its fallback."
-      : "On. Links route as configured.";
-  const stateClass = disabled ? muted : row.forceFallback ? statusOff : statusOn;
+}>) {
   return (
     <section className={String(switchCard)}>
       <div>
         <h2>{row.label}</h2>
         <p className={String(muted)}>{row.summary}</p>
-        <p className={String(stateClass)}>{stateText}</p>
+        <p className={switchStateClass(disabled, row.forceFallback)}>
+          {switchStateText(disabled, row.forceFallback)}
+        </p>
       </div>
       <button
         type="button"

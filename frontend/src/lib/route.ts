@@ -6,8 +6,11 @@ export type Route =
 
 const ADMIN_SUFFIXES = ['/links', '/flagship'] as const
 
+// Drops trailing slashes one at a time, so no pattern can backtrack.
 function withoutTrailingSlash(pathname: string): string {
-  return pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
+  let end = pathname.length
+  while (end > 1 && pathname.charAt(end - 1) === '/') end -= 1
+  return pathname.slice(0, end)
 }
 
 // The admin pages sit under the home path, so the route is read from the

@@ -30,7 +30,7 @@ export function previousState(state: ListState): ListState | null {
   if (state.back.length === 0) return null
   return {
     q: state.q,
-    cursor: state.back[state.back.length - 1] ?? '',
+    cursor: state.back.at(-1) ?? '',
     back: state.back.slice(0, -1),
   }
 }

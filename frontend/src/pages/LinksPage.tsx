@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import type { LinkRecord, LinksPage as LinksListing } from "../../../src/shared/api-contract.ts";
-import { AdminApiError, deleteLink, fetchLinksPage, toggleLink } from "../api/admin.ts";
+import {
+  AdminApiError,
+  deleteLink,
+  fetchLinksPage,
+  prefetchLinksPage,
+  toggleLink,
+} from "../api/admin.ts";
 import { DestinationLines } from "../components/admin/destinations.tsx";
 import { Pager, SearchForm } from "../components/admin/links-controls.tsx";
 import { Popout, usePopout } from "../components/admin/popout.tsx";
@@ -21,9 +27,15 @@ import {
 } from "../styles/admin.ts";
 import { joinClasses } from "../styles/classes.ts";
 
+// What the table shows when it has no rows.
+export function emptyListText(q: string, hasListing: boolean): string {
+  if (q) return "No links match this search.";
+  return hasListing ? "No links on this page." : "";
+}
+
 // The links list. The search and page trail live in the page URL, so a
 // reload or a shared link shows the same page.
-export function LinksPage({ page, home }: { page: string; home: string }) {
+export function LinksPage({ page, home }: Readonly<{ page: string; home: string }>) {
   const [search, setSearch] = useState(() => window.location.search);
   const [listing, setListing] = useState<LinksListing | null>(null);
   const [rows, setRows] = useState<LinkRecord[]>([]);
@@ -47,13 +59,7 @@ export function LinksPage({ page, home }: { page: string; home: string }) {
         setRows(data.rows);
         setEnabledNow({});
         setLoadError("");
-        if (data.nextQuery !== null) {
-          // Fetch the next page in the background, so the browser can keep it.
-          void fetch(`${page}/api${data.nextQuery}`, {
-            headers: { Accept: "application/json" },
-            credentials: "same-origin",
-          }).catch(() => undefined);
-        }
+        if (data.nextQuery !== null) prefetchLinksPage(page, data.nextQuery);
       })
       .catch((error: unknown) => {
         if (!active) return;
@@ -150,7 +156,7 @@ export function LinksPage({ page, home }: { page: string; home: string }) {
           ) : (
             <tr>
               <td colSpan={3} className={String(muted)}>
-                {q ? "No links match this search." : listing ? "No links on this page." : ""}
+                {emptyListText(q, listing !== null)}
               </td>
             </tr>
           )}
@@ -175,12 +181,12 @@ function LinkRow({
   enabled,
   onToggle,
   onDelete,
-}: {
+}: Readonly<{
   row: LinkRecord;
   enabled: boolean;
   onToggle: (key: string) => void;
   onDelete: (key: string) => void;
-}) {
+}>) {
   const view = describeLink(row.value);
   return (
     <tr className={enabled ? undefined : String(disabledRow)}>

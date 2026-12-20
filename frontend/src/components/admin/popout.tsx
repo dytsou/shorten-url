@@ -23,12 +23,18 @@ export function usePopout(): {
   return { message, show, clear };
 }
 
-const SHOWN_MS = 4000;
+export const POPOUT_SHOWN_MS = 4000;
 
-export function Popout({ message, onDone }: { message: PopoutMessage | null; onDone: () => void }) {
+export function Popout({
+  message,
+  onDone,
+}: Readonly<{
+  message: PopoutMessage | null;
+  onDone: () => void;
+}>) {
   useEffect(() => {
     if (!message) return;
-    const timer = window.setTimeout(onDone, SHOWN_MS);
+    const timer = window.setTimeout(onDone, POPOUT_SHOWN_MS);
     return () => window.clearTimeout(timer);
   }, [message, onDone]);
 

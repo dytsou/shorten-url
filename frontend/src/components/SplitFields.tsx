@@ -53,7 +53,7 @@ export function SplitFields({ shorten }: Readonly<{ shorten: ShortenerController
                 shorten.updateDestination(index, { enabled: event.target.checked })
               }
             />
-            On
+            <span>On</span>
           </label>
           <button
             className={String(buttonQuiet)}
