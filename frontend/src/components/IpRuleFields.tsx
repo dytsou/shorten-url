@@ -22,18 +22,18 @@ export function IpRuleFields({ shorten }: Readonly<{ shorten: ShortenerControlle
       {shorten.rules.map((rule, index) => (
         <div className={String(destinationRow)} key={rule.id}>
           <input
-            aria-label={`IP rule ${index + 1} address or range`}
-            type="text"
-            placeholder="203.0.113.0/24 or 2001:db8::/32"
-            value={rule.cidr}
-            onChange={(event) => shorten.updateRule(index, { cidr: event.target.value })}
-          />
-          <input
             aria-label={`IP rule ${index + 1} destination URL`}
             type="url"
             placeholder="https://example.com/vip"
             value={rule.url}
             onChange={(event) => shorten.updateRule(index, { url: event.target.value })}
+          />
+          <input
+            aria-label={`IP rule ${index + 1} address or range`}
+            type="text"
+            placeholder="203.0.113.0/24"
+            value={rule.cidr}
+            onChange={(event) => shorten.updateRule(index, { cidr: event.target.value })}
           />
           <label className={String(destinationOn)}>
             <input

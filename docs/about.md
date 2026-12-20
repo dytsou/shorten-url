@@ -100,6 +100,8 @@ Set `enabled: false` to switch off a whole link. A disabled link of any kind ret
 
 The A/B test and IP routing switches on the Flagship page (`/shorten/flagship`) work differently. Switching one off sends every link of that type to its fallback, and single links are not affected. See [docs/flagship.md](flagship.md).
 
+Sign in and open `/shorten/links` to view, enable, disable, or delete links. Create links on the Shorten URL page. Changes can take about a minute to reach every location.
+
 ## 🔑 Access Tokens
 
 Shortening (`POST` to the home path: `POST /` by default, `POST /shorten` when `FRONTEND_HOME_PATH=/shorten`) and the Flagship settings API (`/settings/api/*`) require a personal access token issued by [`@dytsou/pattern`](https://www.npmjs.com/package/@dytsou/pattern). Send it as `Authorization: Bearer <token>`.

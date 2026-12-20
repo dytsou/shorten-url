@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   createFrontendConfig,
   flagshipPageHref,
+  linksPageHref,
   normalizePath,
   shortenUrl,
   workerUrl,
@@ -208,5 +209,12 @@ describe('Flagship page link', () => {
     expect(flagshipPageHref('/shorten')).toBe('/shorten/flagship')
     expect(flagshipPageHref('/shorten/')).toBe('/shorten/flagship')
     expect(flagshipPageHref('/')).toBe('/flagship')
+  })
+})
+
+describe('Links page link', () => {
+  it('follows the app path', () => {
+    expect(linksPageHref('/shorten')).toBe('/shorten/links')
+    expect(linksPageHref('/')).toBe('/links')
   })
 })

@@ -5,6 +5,10 @@ function pageHref(homePath: string, page: string): string {
   return `${base === '/' ? '' : base}/${page}`
 }
 
+export function linksPageHref(homePath = '/'): string {
+  return pageHref(homePath, 'links')
+}
+
 export function flagshipPageHref(homePath = '/'): string {
   return pageHref(homePath, 'flagship')
 }

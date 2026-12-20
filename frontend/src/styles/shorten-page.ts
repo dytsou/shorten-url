@@ -202,7 +202,7 @@ export const destinationRow: ReturnType<typeof css> = css`
     min-width: 0;
   }
   & > input[type="text"] {
-    flex: 1 1 150px;
+    flex: 0 0 170px;
     min-width: 0;
   }
   & > input[type="number"] {
