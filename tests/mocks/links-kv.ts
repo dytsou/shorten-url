@@ -15,9 +15,24 @@ export function createLinksKv(initial: Record<string, string> = {}): LinksKv {
       rows.delete(key)
       return Promise.resolve()
     },
-    list({ limit = 1000 }: { limit?: number } = {}) {
-      const keys = [...rows.keys()].slice(0, limit).map((name) => ({ name }))
-      return Promise.resolve({ keys, list_complete: true, cursor: '' })
+    list({
+      limit = 1000,
+      cursor = '',
+      prefix = '',
+    }: {
+      limit?: number
+      cursor?: string
+      prefix?: string
+    } = {}) {
+      const names = [...rows.keys()].filter((name) => name.startsWith(prefix))
+      const start = cursor ? Number(cursor) : 0
+      const end = start + limit
+      const done = end >= names.length
+      return Promise.resolve({
+        keys: names.slice(start, end).map((name) => ({ name })),
+        list_complete: done,
+        cursor: done ? '' : String(end),
+      })
     },
   } as unknown as LinksKv
 }
