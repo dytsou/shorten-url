@@ -3,7 +3,7 @@ import { defineConfig } from 'tsdown'
 export default defineConfig({
   entry: {
     worker: './src/worker.ts',
-    'worker-handler': './src/lib/app/index.ts',
+    'worker-handler': './src/app/index.ts',
   },
   format: 'esm',
   platform: 'neutral',

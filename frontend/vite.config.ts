@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react'
 import { marked } from 'marked'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import config from '../config/config.ts'
-import { createRuntimeConfig } from '../src/lib/shared/runtime-config.ts'
+import { createRuntimeConfig } from '../src/shared/runtime-config.ts'
 
 const docsDirectory = new URL('../docs/', import.meta.url)
 

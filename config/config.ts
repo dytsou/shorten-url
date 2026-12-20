@@ -1,4 +1,4 @@
-import type { ConfigOverrides } from '../src/lib/shared/types.ts'
+import type { ConfigOverrides } from '../src/shared/types.ts'
 
 interface SecurityConfig {
   rate_limit: number

@@ -2,7 +2,7 @@
 
 The Worker uses the first-party Cloudflare Flagship binding when it is
 provisioned as `env.FLAGS`. The Flagship code sits behind typed adapters in
-`src/lib/features/flagship/service/` and `src/lib/features/routing-switches/service/switches.ts`. If the binding is
+`src/features/flagship/service/` and `src/features/routing-switches/service/switches.ts`. If the binding is
 missing, evaluation fails, or it takes longer than 200 ms, routing stays as
 configured.
 

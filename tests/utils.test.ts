@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { SLUG_PATTERN, URL_PATTERN } from '../src/lib/shared/constants.ts'
-import { randomString } from '../src/lib/shared/crypto.ts'
-import { isValidCustomSlug, isValidUrl } from '../src/lib/shared/validate.ts'
+import { SLUG_PATTERN, URL_PATTERN } from '../src/shared/constants.ts'
+import { randomString } from '../src/shared/crypto.ts'
+import { isValidCustomSlug, isValidUrl } from '../src/shared/validate.ts'
 
 const workerConfig = {
   min_random_key_length: 6,

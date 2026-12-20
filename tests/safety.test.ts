@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { runtimeDecision } from '../src/lib/features/flagship/service/index.ts'
-import { isSafeDestination } from '../src/lib/shared/safety.ts'
+import { runtimeDecision } from '../src/features/flagship/service/index.ts'
+import { isSafeDestination } from '../src/shared/safety.ts'
 
 describe('destination safety', () => {
   it.each([

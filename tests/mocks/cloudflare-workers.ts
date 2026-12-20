@@ -1,5 +1,5 @@
 import { type Mock, vi } from 'vitest'
-import type { WorkerEnv } from '../../src/lib/shared/types.ts'
+import type { WorkerEnv } from '../../src/shared/types.ts'
 
 export const tracing = {
   enterSpan<T>(

@@ -4,7 +4,7 @@ import {
   createAuthPattern,
   handleAdminRequest,
   isAdminPath,
-} from '../src/lib/middleware/auth.ts'
+} from '../src/middleware/auth.ts'
 import {
   bearerHeaders,
   createAuthEnv,

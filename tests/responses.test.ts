@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createResponses } from '../src/lib/shared/responses.ts'
+import { createResponses } from '../src/shared/responses.ts'
 
 afterEach(() => {
   vi.unstubAllGlobals()

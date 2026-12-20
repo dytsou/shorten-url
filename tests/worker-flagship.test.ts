@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it, type Mock, vi } from 'vitest'
-import type { WorkerEnv } from '../src/lib/shared/types.ts'
+import type { WorkerEnv } from '../src/shared/types.ts'
 import {
   bearerHeaders,
   createAuthEnv,
