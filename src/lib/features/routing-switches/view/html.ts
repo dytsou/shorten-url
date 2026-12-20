@@ -75,7 +75,7 @@ export function pageHtml({
     <meta name="robots" content="noindex" />
     <title>Routing switches</title>
     <style>
-      :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+      :root { color-scheme: light; font-family: system-ui, sans-serif; }
       body { margin: 0; background: #f6f6f4; color: #1c1c1a; }
       main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
       a { color: inherit; }
@@ -92,16 +92,6 @@ export function pageHtml({
       .off { color: #8a1c1c; }
       button { padding: 8px 14px; font: inherit; font-weight: 600; border: 0; border-radius: 6px; background: #1c1c1a; color: #f6f6f4; cursor: pointer; }
       button[disabled] { opacity: 0.45; cursor: not-allowed; }
-      @media (prefers-color-scheme: dark) {
-        body { background: #161614; color: #ecece8; }
-        .muted { color: #a4a49c; }
-        .switch { background: #1f1f1c; border-color: #6b6b65; }
-        .notice { background: #1f3a25; }
-        .error { background: #4a1d1d; color: #ffd6d6; }
-        .on { color: #7bd38f; }
-        .off { color: #ff9a9a; }
-        button { background: #ecece8; color: #161614; }
-      }
     </style>
   </head>
   <body>

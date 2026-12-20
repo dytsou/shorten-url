@@ -90,6 +90,9 @@ describe('short-link list page', () => {
     expect(html).toContain('A/B split')
     expect(html).not.toContain('a'.repeat(128))
     expect(html).not.toContain('edit=')
+    // Both admin pages stay light, whatever the visitor's system theme is.
+    expect(html).not.toContain('prefers-color-scheme')
+    expect(html).toMatch(/color-scheme:\s*light/)
     expect(html).not.toContain('id="link-form"')
   })
 

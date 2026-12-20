@@ -78,6 +78,8 @@ describe('routing switch page', () => {
     expect(html).toContain('IP routing links')
     expect(html.match(/On\. Links route as configured\./g)).toHaveLength(2)
     expect(html).toContain('Switch off')
+    expect(html).not.toContain('prefers-color-scheme')
+    expect(html).toContain('color-scheme: light')
     expect(html).not.toContain('textarea')
     expect(html).not.toContain('Definition (JSON)')
   })
