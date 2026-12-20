@@ -47,7 +47,7 @@ describe('admin API requests', () => {
     await fetchLinksPage('/shorten/links', '?cursor=20')
 
     expect(fetchMock).toHaveBeenCalledWith(
-      '/shorten/links/api?cursor=20',
+      new URL('/shorten/links/api?cursor=20', window.location.origin).href,
       expect.objectContaining({ credentials: 'same-origin' }),
     )
   })

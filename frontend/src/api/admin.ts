@@ -46,8 +46,20 @@ async function answer<T>(response: Response, fallback: string): Promise<T> {
   return body as T
 }
 
-async function getJson<T>(url: string, fallback: string): Promise<T> {
-  const response = await fetch(url, {
+// The one place this client sends a request. The path is resolved against this
+// page's origin, and the request is refused before it is sent unless the result
+// is still on that origin.
+function sameOriginRequest(path: string, init: RequestInit): Promise<Response> {
+  const origin = window.location.origin
+  const target = new URL(path, origin)
+  if (target.origin !== origin) {
+    throw new AdminApiError('The request is outside this page.', 400)
+  }
+  return fetch(target.href, init)
+}
+
+async function getJson<T>(path: string, fallback: string): Promise<T> {
+  const response = await sameOriginRequest(path, {
     headers: { Accept: 'application/json' },
     credentials: 'same-origin',
   })
@@ -59,7 +71,7 @@ async function postForm<T>(
   fields: FormData,
   fallback: string,
 ): Promise<T> {
-  const response = await fetch(url, {
+  const response = await sameOriginRequest(url, {
     method: 'POST',
     body: fields,
     headers: { Accept: 'application/json' },
@@ -80,7 +92,7 @@ export async function fetchLinksPage(
 
 // Loads the next page into the browser cache. A failure here costs nothing.
 export function prefetchLinksPage(page: string, query: string): void {
-  void fetch(pageUrl(page, 'api', query), {
+  void sameOriginRequest(pageUrl(page, 'api', query), {
     headers: { Accept: 'application/json' },
     credentials: 'same-origin',
   }).catch(() => undefined)
