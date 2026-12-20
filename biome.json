@@ -69,7 +69,7 @@
   },
   "overrides": [
     {
-      "includes": ["**/*.ts", "src/**/*.tsx"],
+      "includes": ["**/*.ts"],
       "formatter": {
         "lineWidth": 80
       },

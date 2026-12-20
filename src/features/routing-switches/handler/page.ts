@@ -5,9 +5,16 @@ import {
   LOGIN_PATH,
   rejectUnauthorized,
 } from '../../../middleware/auth.ts'
-import { HTML_PAGE_HEADERS, seeOther } from '../../../shared/http.ts'
-import { flagshipPagePath, linksPagePath } from '../../../shared/paths.ts'
+import type {
+  ApiError,
+  SwitchesPage,
+  SwitchRecord,
+  SwitchResult,
+} from '../../../shared/api-contract.ts'
+import { seeOther } from '../../../shared/http.ts'
+import { flagshipPagePath } from '../../../shared/paths.ts'
 import type { WorkerEnv } from '../../../shared/types.ts'
+import { fetchFrontendAsset } from '../../assets/service/assets.ts'
 import {
   isSwitchKind,
   ROUTING_SWITCHES,
@@ -18,8 +25,6 @@ import {
   switchIsForcedToFallback,
   switchProviderFlag,
 } from '../service/switches.ts'
-import { pageHtml } from '../view/html.tsx'
-import type { SwitchRow } from '../view/types.ts'
 
 export const READ_GRANT: Grant = { method: 'GET', path: '/settings/api/flags' }
 
@@ -39,43 +44,34 @@ export function statusFor(error: unknown): number {
   return Number.isInteger(status) ? (status as number) : 502
 }
 
-export interface PageContext {
-  adapter: SwitchFlagStore
-  page: string
-  homePath: string
+function json<T>(body: T, status = 200): Response {
+  return Response.json(body, {
+    status,
+    headers: { 'cache-control': 'no-store' },
+  })
 }
 
-export async function renderPage(
-  ctx: PageContext,
-  options: { notice?: string; error?: string } = {},
-  status = 200,
-): Promise<Response> {
+// The switch state as the page shows it. A failed Flagship read still returns
+// every switch, with the error text next to them.
+export async function loadSwitches(
+  adapter: SwitchFlagStore,
+): Promise<SwitchesPage> {
   let providerFlags: unknown[] = []
   let loadError = ''
   try {
-    const flags = await ctx.adapter.listFlags()
+    const flags = await adapter.listFlags()
     providerFlags = Array.isArray(flags) ? flags : []
   } catch (error) {
     loadError = messageFor(error)
   }
-  const switches: SwitchRow[] = SWITCH_KINDS.map((kind) => ({
+  const switches: SwitchRecord[] = SWITCH_KINDS.map((kind) => ({
     kind,
     label: ROUTING_SWITCHES[kind].label,
     summary: ROUTING_SWITCHES[kind].summary,
     forceFallback: switchIsForcedToFallback(providerFlags, kind),
   }))
-  return new Response(
-    await pageHtml({
-      page: ctx.page,
-      linksPage: linksPagePath(ctx.homePath),
-      homePath: ctx.homePath,
-      switches,
-      notice: options.notice ?? '',
-      error: options.error ?? '',
-      loadError,
-    }),
-    { status, headers: HTML_PAGE_HEADERS },
-  )
+  const page: SwitchesPage = { switches, loadError }
+  return page
 }
 
 export async function handleFlagshipPage(
@@ -86,34 +82,36 @@ export async function handleFlagshipPage(
   const url = new URL(request.url)
   const path = url.pathname
   const page = flagshipPagePath(homePath)
-  const ctx: PageContext = { adapter, page, homePath }
+  const isRead = request.method === 'GET' || request.method === 'HEAD'
 
-  if (
-    path === page &&
-    (request.method === 'GET' || request.method === 'HEAD')
-  ) {
+  if (path === page && isRead) {
+    // The page is the frontend shell. Its switches come from the API below.
+    const auth = await authorizeRequest(request, env, READ_GRANT)
+    if (!auth.ok) {
+      return seeOther(`${LOGIN_PATH}?next=${encodeURIComponent(page)}`)
+    }
+    return fetchFrontendAsset(env, request, '/')
+  }
+  if (path === `${page}/api` && isRead) {
     const auth = await authorizeRequest(request, env, READ_GRANT)
     if (!auth.ok)
-      return seeOther(`${LOGIN_PATH}?next=${encodeURIComponent(page)}`)
-    return renderPage(ctx, {
-      notice: url.searchParams.get('notice') ?? '',
-      error: url.searchParams.get('error') ?? '',
-    })
+      return json<ApiError>({ error: 'Sign in to view switches.' }, 401)
+    return json(await loadSwitches(adapter))
   }
 
-  if (request.method !== 'POST')
+  if (request.method !== 'POST') {
     return new Response('Method not allowed', { status: 405 })
-  if (path !== `${page}/switch`)
+  }
+  if (path !== `${page}/switch`) {
     return new Response('Not found', { status: 404 })
-
+  }
   const denied = await rejectUnauthorized(request, env, SWITCH_GRANT)
   if (denied) return denied
 
   const form = await request.formData()
   const kind = String(form.get('kind') ?? '')
-  if (!isSwitchKind(kind)) {
-    return renderPage(ctx, { error: 'Unknown routing switch.' }, 400)
-  }
+  if (!isSwitchKind(kind))
+    return json<ApiError>({ error: 'Unknown routing switch.' }, 400)
   const forceFallback = z
     .literal('true')
     .safeParse(String(form.get('forceFallback'))).success
@@ -123,11 +121,12 @@ export async function handleFlagshipPage(
       switchProviderFlag(kind, forceFallback),
     )
   } catch (error) {
-    return renderPage(ctx, { error: messageFor(error) }, statusFor(error))
+    return json<ApiError>({ error: messageFor(error) }, statusFor(error))
   }
   const label = ROUTING_SWITCHES[kind].label
   const notice = forceFallback
     ? `${label} switched off. Their links now send visitors to their fallback.`
     : `${label} switched on.`
-  return seeOther(`${page}?notice=${encodeURIComponent(notice)}`)
+  const result: SwitchResult = { notice }
+  return json(result)
 }
