@@ -382,7 +382,8 @@ describe('links table columns and states', () => {
       )
     ).text()
     expect(html).toContain('data-toggle')
-    expect(html).toContain('id="toggle-status"')
+    expect(html).toContain('id="toggle-notice"')
+    expect(html).toContain('id="toggle-error"')
   })
 })
 
