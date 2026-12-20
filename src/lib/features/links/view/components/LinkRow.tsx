@@ -27,7 +27,7 @@ export function LinkRow({
         </span>
       </td>
       <td>
-        <LinkDestinations tag={described.tag} details={described.details} />
+        <LinkDestinations tag={described.tag} body={described.body} />
       </td>
       <td class={actions}>
         <LinkActions entryKey={entryKey} enabled={described.enabled} page={page} state={state} />

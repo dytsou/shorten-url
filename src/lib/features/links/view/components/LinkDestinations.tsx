@@ -3,10 +3,10 @@ import { typeTag } from "../styles/status.ts";
 
 export function LinkDestinations({
   tag,
-  details,
+  body,
 }: {
   tag: string | null;
-  details: JSX.Element[];
+  body: JSX.Element;
 }): JSX.Element {
   return (
     <>
@@ -16,7 +16,7 @@ export function LinkDestinations({
           <br />
         </>
       ) : null}
-      {details}
+      {body}
     </>
   );
 }
