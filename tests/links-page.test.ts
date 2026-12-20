@@ -586,3 +586,44 @@ describe('background delete', () => {
     expect(response.status).toBe(404)
   })
 })
+
+describe('destination details', () => {
+  it('lists each destination kind with its weights, fallback, and default', async () => {
+    const { env, cookie } = await session()
+    env.LINKS = createLinksKv({
+      campaign: encodeSplitValue(
+        [
+          { url: A, weight: 60, enabled: true },
+          { url: B, weight: 20, enabled: false },
+        ],
+        true,
+        'https://c.example/',
+      ),
+      vip: encodeRulesValue(
+        [
+          { cidr: '203.0.113.0/24', url: A, enabled: true },
+          { cidr: '198.51.100.0/24', url: B, enabled: false },
+        ],
+        'https://default.example/',
+        true,
+      ),
+      promo: A,
+    }) as unknown as KVNamespace
+    const html = await (
+      await run(
+        new Request(`${ORIGIN}/shorten/links`, { headers: { cookie } }),
+        env,
+      )
+    ).text()
+    expect(html).toMatch(
+      /https:\/\/a\.example\/ <span class="css-[^"]+">60%<\/span>/,
+    )
+    expect(html).toContain('40% rest')
+    expect(html).toContain('20% off')
+    expect(html).toContain('203.0.113.0/24 → https://a.example/')
+    expect(html).toContain('198.51.100.0/24 → https://b.example/ off')
+    expect(html).toContain('everyone else →')
+    expect(html).toContain('https://default.example/')
+    expect(html.match(/<br\/>/g)?.length ?? 0).toBeGreaterThanOrEqual(3)
+  })
+})
