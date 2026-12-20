@@ -32,12 +32,18 @@ describe('URL Validation', () => {
     expect(URL_PATTERN.test(url)).toBe(true)
   })
 
-  it.each(['not-a-url', 'ftp://example.com', 'example.com', ''])(
-    'rejects invalid URL %s',
-    (url) => {
-      expect(isValidUrl(url)).toBe(false)
-    },
-  )
+  it.each([
+    'not-a-url',
+    'ftp://example.com',
+    'example.com',
+    '',
+    'https://example.com/a b',
+    'https://exa mple.com',
+    ' https://example.com',
+    'https://example.com\n',
+  ])('rejects invalid URL %s', (url) => {
+    expect(isValidUrl(url)).toBe(false)
+  })
 })
 
 describe('Custom Slug Validation', () => {

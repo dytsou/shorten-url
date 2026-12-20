@@ -46,7 +46,9 @@ export function shortenProblems(input: ShortenRuleInput): string[] {
 
 function destinationProblems(input: ShortenRuleInput): string[] {
   if (!input.advanced) {
-    return isValidUrl(input.url.trim())
+    const url = input.url.trim()
+    if (/\s/.test(url)) return ['Destination URLs cannot contain spaces.']
+    return isValidUrl(url)
       ? []
       : ['Enter a valid http or https destination URL.']
   }

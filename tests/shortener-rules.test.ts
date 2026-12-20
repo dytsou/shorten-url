@@ -246,3 +246,47 @@ describe('custom slug', () => {
     expect(hasTypedInput({ ...base, slug: 'x' })).toBe(true)
   })
 })
+
+describe('spaces in URLs', () => {
+  it('names the problem for a single URL with a space', () => {
+    expect(
+      shortenProblems({ ...base, url: 'https://example.com/a b' }),
+    ).toEqual(['Destination URLs cannot contain spaces.'])
+  })
+
+  it('ignores spaces at the ends, which are trimmed before sending', () => {
+    expect(
+      shortenProblems({ ...base, url: '  https://example.com/a  ' }),
+    ).toEqual([])
+  })
+
+  it('rejects a space in an A/B destination', () => {
+    expect(shortenProblems(ab([dest('https://a.example/ x')]))).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('Invalid destination URL'),
+      ]),
+    )
+  })
+
+  it('rejects a space in a fallback', () => {
+    expect(
+      shortenProblems(ab([dest('https://a.example/')], 'https://c .example/')),
+    ).toEqual(
+      expect.arrayContaining([expect.stringContaining('Invalid fallback URL')]),
+    )
+  })
+
+  it('rejects a space in an IP rule destination or the default', () => {
+    expect(
+      shortenProblems(ip([rule('203.0.113.0/24', 'https://vip .example/')])),
+    ).not.toEqual([])
+    expect(
+      shortenProblems(
+        ip(
+          [rule('203.0.113.0/24', 'https://vip.example/')],
+          'https://d .example/',
+        ),
+      ),
+    ).not.toEqual([])
+  })
+})
