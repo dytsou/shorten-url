@@ -122,9 +122,12 @@ export const slugPrefix: ReturnType<typeof css> = css`
   overflow-wrap: anywhere;
 `
 
-export const advancedRow: ReturnType<typeof css> = css`
-  display: grid;
-  gap: 0.4rem;
+export const fieldHeader: ReturnType<typeof css> = css`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  justify-content: space-between;
 `
 
 export const advancedToggle: ReturnType<typeof css> = css`
