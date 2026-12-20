@@ -4,6 +4,46 @@ import { HtmlEscapedCallbackPhase, resolveCallback } from 'hono/utils/html'
 import { linkTableRows } from './rows.ts'
 import { pageStyles } from './styles/page.ts'
 import { errorBox, muted, noticeBox } from './styles/status.ts'
+import type { Html } from './styles/types.ts'
+
+// Enable and disable run in the background: the row is updated in place and
+// the page is not reloaded. Without JavaScript the forms still redirect.
+const toggleScript: Html = html`<script>
+  (() => {
+    const say = document.getElementById("toggle-status");
+    document.addEventListener("submit", async (event) => {
+      const form = event.target;
+      if (!(form instanceof HTMLFormElement) || !form.hasAttribute("data-toggle")) return;
+      event.preventDefault();
+      const button = form.querySelector("button");
+      const row = form.closest("tr");
+      button.disabled = true;
+      say.textContent = "";
+      try {
+        const response = await fetch(form.action, {
+          method: "POST",
+          body: new FormData(form),
+          headers: { Accept: "application/json" },
+          credentials: "same-origin",
+        });
+        const data = await response.json().catch(() => null);
+        if (!response.ok || !data) {
+          throw new Error((data && data.error) || "The link could not be changed.");
+        }
+        row.dataset.enabled = data.enabled ? "true" : "false";
+        const status = row.querySelector("[data-status]");
+        status.dataset.status = data.enabled ? "enabled" : "disabled";
+        status.textContent = data.enabled ? "Enabled" : "Disabled";
+        button.textContent = data.enabled ? "Disable" : "Enable";
+        say.textContent = (data.enabled ? "Enabled /" : "Disabled /") + data.key + ".";
+      } catch (error) {
+        say.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+  })();
+</script>`
 
 export interface PageInput {
   page: string
@@ -88,6 +128,7 @@ export async function pageHtml({
             </p>
             ${noticeBanner}
             ${errorBanner}
+            <p id=\"toggle-status\" role=\"status\" class=\"${muted}\"></p>
             <form method="get" action="${page}" role="search">
               <label for="q">Search by key</label>
               <input id="q" name="q" type="search" value="${q}" placeholder="promo" maxlength="50" />
@@ -99,7 +140,6 @@ export async function pageHtml({
               <thead>
                 <tr>
                   <th>Key</th>
-                  <th>Type</th>
                   <th>Destinations</th>
                   <th></th>
                 </tr>
@@ -109,13 +149,14 @@ export async function pageHtml({
                   tableRows.length
                     ? tableRows
                     : html`<tr>
-                        <td colspan="4" class="${muted}">${emptyText}</td>
+                        <td colspan="3" class="${muted}">${emptyText}</td>
                       </tr>`
                 }
               </tbody>
             </table>
             ${pager}
           </main>
+          ${toggleScript}
         </body>
       </html> `,
     HtmlEscapedCallbackPhase.Stringify,

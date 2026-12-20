@@ -5,14 +5,6 @@ export const muted: Css = css`
   color: #6b6b65;
 `
 
-export const enabledText: Css = css`
-  color: #1d6b32;
-`
-
-export const disabledText: Css = css`
-  color: #8a1c1c;
-`
-
 export const actions: Css = css`
   white-space: nowrap;
   & form {
@@ -49,4 +41,15 @@ export const errorBox: Css = css`
   border-radius: 6px;
   background: #f7dada;
   color: #7a1313;
+`
+
+export const typeTag: Css = css`
+  display: inline-block;
+  margin-bottom: 4px;
+  padding: 0 6px;
+  border: 1px solid #8a8a84;
+  border-radius: 4px;
+  color: #3a3a36;
+  font-size: 12px;
+  font-weight: 600;
 `

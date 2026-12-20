@@ -180,7 +180,7 @@ describe('pagination, search, and caching on the list page', () => {
   }
 
   function keysOnPage(html: string): string[] {
-    return [...html.matchAll(/<td><a href="\/([^"]+)">/g)].map(
+    return [...html.matchAll(/<td>\s*<a href="\/([^"]+)">/g)].map(
       (match) => match[1] ?? '',
     )
   }
@@ -299,5 +299,89 @@ describe('pagination, search, and caching on the list page', () => {
       env,
     )
     expect(response.headers.get('cache-control')).toBe('no-store')
+  })
+})
+
+describe('links table columns and states', () => {
+  it('has no Type column and tags only the non-single destinations', async () => {
+    const { env, cookie } = await session()
+    env.LINKS = createLinksKv({
+      promo: A,
+      campaign: encodeSplitValue(
+        [{ url: A, weight: 50, enabled: true }],
+        true,
+        B,
+      ),
+      vip: encodeRulesValue(
+        [{ cidr: '203.0.113.0/24', url: A, enabled: true }],
+        B,
+        true,
+      ),
+    }) as unknown as KVNamespace
+    const html = await (
+      await run(
+        new Request(`${ORIGIN}/shorten/links`, { headers: { cookie } }),
+        env,
+      )
+    ).text()
+    expect(html).not.toContain('<th>Type</th>')
+    expect(html.match(/A\/B split<\/span>/g)).toHaveLength(1)
+    expect(html.match(/IP rules<\/span>/g)).toHaveLength(1)
+    expect(html.match(/>Single</g)).toBeNull()
+  })
+
+  it('marks a disabled link row so it can be greyed out, and leaves an enabled row plain', async () => {
+    const { env, cookie } = await session()
+    env.LINKS = createLinksKv({ promo: A, paused: A }) as unknown as KVNamespace
+    await run(post(cookie, '/shorten/links/toggle', { key: 'paused' }), env)
+    const html = await (
+      await run(
+        new Request(`${ORIGIN}/shorten/links`, { headers: { cookie } }),
+        env,
+      )
+    ).text()
+    expect(html).toMatch(
+      /<tr data-enabled="false">\s*<td>\s*<a href="\/paused">/,
+    )
+    expect(html).toMatch(/<tr data-enabled="true">\s*<td>\s*<a href="\/promo">/)
+  })
+
+  it('answers a background toggle with JSON and leaves the page alone', async () => {
+    const { env, cookie } = await session()
+    env.LINKS = createLinksKv({ promo: A }) as unknown as KVNamespace
+    const response = await run(
+      new Request(`${ORIGIN}/shorten/links/toggle`, {
+        method: 'POST',
+        headers: {
+          cookie,
+          origin: ORIGIN,
+          accept: 'application/json',
+          'content-type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({ key: 'promo' }).toString(),
+      }),
+      env,
+    )
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ key: 'promo', enabled: false })
+    expect(JSON.parse((await links(env).get('promo')) as string)).toMatchObject(
+      {
+        kind: 'single',
+        enabled: false,
+      },
+    )
+  })
+
+  it('serves the background handler with the list page', async () => {
+    const { env, cookie } = await session()
+    env.LINKS = createLinksKv({ promo: A }) as unknown as KVNamespace
+    const html = await (
+      await run(
+        new Request(`${ORIGIN}/shorten/links`, { headers: { cookie } }),
+        env,
+      )
+    ).text()
+    expect(html).toContain('data-toggle')
+    expect(html).toContain('id="toggle-status"')
   })
 })

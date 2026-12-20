@@ -67,5 +67,16 @@ export const pageStyles: Css = css`
       color: #f6f6f4;
       cursor: pointer;
     }
+
+    tr[data-enabled='false'] td {
+      background: #e4e4df;
+      color: #6b6b65;
+    }
+    span[data-status='enabled'] {
+      color: #1d6b32;
+    }
+    span[data-status='disabled'] {
+      color: #8a1c1c;
+    }
   }
 `
