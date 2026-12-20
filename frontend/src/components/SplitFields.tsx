@@ -79,7 +79,11 @@ export function SplitFields({ shorten }: Readonly<{ shorten: ShortenerController
             value={shorten.fallback}
             onChange={(event) => shorten.setFallback(event.target.value)}
           />
-          <output aria-label="Fallback weight (%)" title="Set by the other destinations">
+          <output
+            aria-label="Fallback weight (%)"
+            title="Set by the other destinations"
+            data-over={remaining < 0 ? "" : undefined}
+          >
             {remaining}%
           </output>
         </div>

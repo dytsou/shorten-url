@@ -212,6 +212,10 @@ export const destinationRow: ReturnType<typeof css> = css`
     flex: 0 0 96px;
     width: 96px;
   }
+  & > output[data-over] {
+    color: var(--atlas-red-dark);
+    border-color: var(--atlas-red);
+  }
   & > output {
     flex: 0 0 96px;
     display: flex;
