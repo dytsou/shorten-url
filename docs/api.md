@@ -80,12 +80,12 @@ Redirects to the stored destination with HTTP 302. Query parameters from the sho
 
 The links and routing switch pages send their data through JSON endpoints under the page path. These calls use the session cookie set at `/auth`, not a Bearer header.
 
-| Method | Path                    | Purpose                                              |
-| ------ | ----------------------- | ---------------------------------------------------- |
-| `GET`  | `/shorten/links/api`    | List links, with `cursor`, `back`, and `q` query     |
-| `POST` | `/shorten/links/toggle` | Enable or disable one link                           |
-| `POST` | `/shorten/links/delete` | Delete one link                                      |
-| `GET`  | `/shorten/flagship/api` | Read the state of the A/B and IP routing switches    |
+| Method | Path                       | Purpose                                           |
+| ------ | -------------------------- | ------------------------------------------------- |
+| `GET`  | `/shorten/links/api`       | List links, with `cursor`, `back`, and `q` query  |
+| `POST` | `/shorten/links/toggle`    | Enable or disable one link                        |
+| `POST` | `/shorten/links/delete`    | Delete one link                                   |
+| `GET`  | `/shorten/flagship/api`    | Read the state of the A/B and IP routing switches |
 | `POST` | `/shorten/flagship/switch` | Turn one routing switch on or off                 |
 
 The paths above assume the default home path. Replace `/shorten` with your `FRONTEND_HOME_PATH`.

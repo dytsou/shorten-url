@@ -42,8 +42,8 @@ needs changing.
    binds the `FLAGS` binding (see `cloudflare.config.ts`).
 2. Configure the protected settings API secrets and variables:
    `CLOUDFLARE_ACCOUNT_ID`, `FLAGSHIP_APP_ID`, `FLAGSHIP_API_TOKEN`, and
-   `PATTERN_SECRET`, and bind the `TOKENS` KV namespace. See Access Tokens in
-   the README for issuing owner and member tokens.
+   `PATTERN_SECRET`, and bind the `TOKENS` KV namespace. See
+   [access-tokens.md](access-tokens.md) for issuing owner and member tokens.
 3. Deploy the Worker. Sign in with a member or owner token, open
    `/shorten/flagship`, and switch the routing types as needed.
 
