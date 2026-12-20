@@ -1,9 +1,15 @@
-import { raw } from "hono/utils/html";
-import { renderDocument } from "../../../shared/render.tsx";
-import { LoginForm } from "./components/LoginForm.tsx";
-import { loginStyles } from "./styles.ts";
+import { raw } from 'hono/utils/html'
+import { renderDocument } from '../../../shared/render.tsx'
+import { LoginForm } from './components/LoginForm.tsx'
+import { loginStyles } from './styles.ts'
 
-export function loginPage({ next, failed }: { next: string; failed: boolean }): Promise<string> {
+export function loginPage({
+  next,
+  failed,
+}: {
+  next: string
+  failed: boolean
+}): Promise<string> {
   return renderDocument(
     <html lang="en">
       <head>
@@ -15,6 +21,6 @@ export function loginPage({ next, failed }: { next: string; failed: boolean }): 
       <body>
         <LoginForm next={next} failed={failed} />
       </body>
-    </html>
-  );
+    </html>,
+  )
 }

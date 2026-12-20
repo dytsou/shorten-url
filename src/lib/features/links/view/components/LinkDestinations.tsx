@@ -1,12 +1,12 @@
-import type { JSX } from "hono/jsx/jsx-runtime";
-import { typeTag } from "../styles/status.ts";
+import type { JSX } from 'hono/jsx/jsx-runtime'
+import { typeTag } from '../styles/status.ts'
 
 export function LinkDestinations({
   tag,
   body,
 }: {
-  tag: string | null;
-  body: JSX.Element;
+  tag: string | null
+  body: JSX.Element
 }): JSX.Element {
   return (
     <>
@@ -18,5 +18,5 @@ export function LinkDestinations({
       ) : null}
       {body}
     </>
-  );
+  )
 }

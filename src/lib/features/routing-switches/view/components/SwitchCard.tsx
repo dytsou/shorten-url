@@ -1,15 +1,16 @@
-import type { JSX } from "hono/jsx/jsx-runtime";
-import type { SwitchRow } from "../types.ts";
+import type { JSX } from 'hono/jsx/jsx-runtime'
+import type { SwitchRow } from '../types.ts'
 
 function stateClassFor(loadError: string, forceFallback: boolean): string {
-  if (loadError) return "";
-  return forceFallback ? "off" : "on";
+  if (loadError) return ''
+  return forceFallback ? 'off' : 'on'
 }
 
 function stateTextFor(loadError: string, forceFallback: boolean): string {
-  if (loadError) return "Status unavailable until Flagship responds.";
-  if (forceFallback) return "Off. Every link of this type sends visitors to its fallback.";
-  return "On. Links route as configured.";
+  if (loadError) return 'Status unavailable until Flagship responds.'
+  if (forceFallback)
+    return 'Off. Every link of this type sends visitors to its fallback.'
+  return 'On. Links route as configured.'
 }
 
 export function SwitchCard({
@@ -17,11 +18,11 @@ export function SwitchCard({
   page,
   loadError,
 }: {
-  row: SwitchRow;
-  page: string;
-  loadError: string;
+  row: SwitchRow
+  page: string
+  loadError: string
 }): JSX.Element {
-  const { kind, label, summary, forceFallback } = row;
+  const { kind, label, summary, forceFallback } = row
   return (
     <section class="switch">
       <div>
@@ -33,11 +34,15 @@ export function SwitchCard({
       </div>
       <form method="post" action={`${page}/switch`}>
         <input type="hidden" name="kind" value={kind} />
-        <input type="hidden" name="forceFallback" value={forceFallback ? "false" : "true"} />
+        <input
+          type="hidden"
+          name="forceFallback"
+          value={forceFallback ? 'false' : 'true'}
+        />
         <button type="submit" disabled={Boolean(loadError)}>
-          {forceFallback ? "Switch on" : "Switch off"}
+          {forceFallback ? 'Switch on' : 'Switch off'}
         </button>
       </form>
     </section>
-  );
+  )
 }

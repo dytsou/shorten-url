@@ -1,14 +1,14 @@
-import type { JSX } from "hono/jsx/jsx-runtime";
-import { muted } from "../styles/status.ts";
+import type { JSX } from 'hono/jsx/jsx-runtime'
+import { muted } from '../styles/status.ts'
 
 export function Pager({
   previousHref,
   nextHref,
   pageNumber,
 }: {
-  previousHref: string;
-  nextHref: string;
-  pageNumber: number;
+  previousHref: string
+  nextHref: string
+  pageNumber: number
 }): JSX.Element {
   return (
     <nav aria-label="Pagination">
@@ -16,5 +16,5 @@ export function Pager({
       <span class={muted}>Page {pageNumber}</span>
       {nextHref ? <a href={nextHref}>Next →</a> : null}
     </nav>
-  );
+  )
 }

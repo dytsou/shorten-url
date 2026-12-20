@@ -1,7 +1,7 @@
-import type { JSX } from "hono/jsx/jsx-runtime";
-import type { ListState } from "../list-state.ts";
-import { muted } from "../styles/status.ts";
-import { LinkRow } from "./LinkRow.tsx";
+import type { JSX } from 'hono/jsx/jsx-runtime'
+import type { ListState } from '../list-state.ts'
+import { muted } from '../styles/status.ts'
+import { LinkRow } from './LinkRow.tsx'
 
 export function LinksTable({
   rows,
@@ -9,10 +9,10 @@ export function LinksTable({
   state,
   emptyText,
 }: {
-  rows: Array<{ key: string; value: string }>;
-  page: string;
-  state: ListState;
-  emptyText: string;
+  rows: Array<{ key: string; value: string }>
+  page: string
+  state: ListState
+  emptyText: string
 }): JSX.Element {
   return (
     <table>
@@ -26,7 +26,13 @@ export function LinksTable({
       <tbody>
         {rows.length ? (
           rows.map((row) => (
-            <LinkRow key={row.key} entryKey={row.key} value={row.value} page={page} state={state} />
+            <LinkRow
+              key={row.key}
+              entryKey={row.key}
+              value={row.value}
+              page={page}
+              state={state}
+            />
           ))
         ) : (
           <tr>
@@ -37,5 +43,5 @@ export function LinksTable({
         )}
       </tbody>
     </table>
-  );
+  )
 }
