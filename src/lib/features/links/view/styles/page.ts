@@ -4,7 +4,7 @@ import type { Css } from './types.ts'
 export const pageStyles: Css = css`
   :-hono-global {
     :root {
-      color-scheme: light dark;
+      color-scheme: light;
       font-family: system-ui, sans-serif;
     }
     body {
@@ -66,26 +66,6 @@ export const pageStyles: Css = css`
       background: #1c1c1a;
       color: #f6f6f4;
       cursor: pointer;
-    }
-    @media (prefers-color-scheme: dark) {
-      body {
-        background: #161614;
-        color: #ecece8;
-      }
-      table,
-      input,
-      select {
-        background: #1f1f1c;
-        border-color: #6b6b65;
-      }
-      th,
-      td {
-        border-color: #33332f;
-      }
-      button {
-        background: #ecece8;
-        color: #161614;
-      }
     }
   }
 `
