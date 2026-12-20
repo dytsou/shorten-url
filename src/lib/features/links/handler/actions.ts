@@ -1,6 +1,7 @@
 import { rejectUnauthorized } from '../../../middleware/auth.ts'
 import { seeOther } from '../../../shared/http.ts'
 import type { WorkerEnv } from '../../../shared/types.ts'
+import { wantsJson } from '../../../shared/validate.ts'
 import { MISSING_LINK } from '../service/admin.ts'
 import { DELETE_GRANT, WRITE_GRANT } from './constants.ts'
 import type { PageContext } from './render.ts'
@@ -42,6 +43,18 @@ export async function toggleLink(
   if (denied) return denied
   const key = formKey(form)
   const result = await ctx.admin.toggle(key)
+  if (wantsJson(request)) {
+    if (!result) {
+      return Response.json(
+        { error: MISSING_LINK },
+        { status: 404, headers: { 'cache-control': 'no-store' } },
+      )
+    }
+    return Response.json(
+      { key, enabled: result.enabled },
+      { headers: { 'cache-control': 'no-store' } },
+    )
+  }
   if (!result) return queryRedirect(ctx.page, 'error', MISSING_LINK)
   const state = result.enabled ? 'Enabled' : 'Disabled'
   return queryRedirect(ctx.page, 'notice', `${state} /${key}.`)

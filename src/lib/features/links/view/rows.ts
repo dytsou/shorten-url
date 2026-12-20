@@ -1,12 +1,6 @@
 import { html } from 'hono/html'
 import { describeLink } from './describe.ts'
-import {
-  actions,
-  danger,
-  disabledText,
-  enabledText,
-  secondary,
-} from './styles/status.ts'
+import { actions, danger, secondary, typeTag } from './styles/status.ts'
 import type { Html } from './styles/types.ts'
 
 export function linkTableRows(
@@ -15,16 +9,18 @@ export function linkTableRows(
 ): Html[] {
   return rows.map(({ key, value }) => {
     const described = describeLink(value)
-    return html`<tr>
-      <td><a href="/${key}">/${key}</a></td>
+    const state = described.enabled ? 'enabled' : 'disabled'
+    return html`<tr data-enabled="${described.enabled ? 'true' : 'false'}">
       <td>
-        ${described.label}<br /><span class="${described.enabled ? enabledText : disabledText}"
-          >${described.enabled ? 'Enabled' : 'Disabled'}</span
-        >
+        <a href="/${key}">/${key}</a><br />
+        <span data-status="${state}">${described.enabled ? 'Enabled' : 'Disabled'}</span>
       </td>
-      <td>${described.details}</td>
+      <td>
+        ${described.tag ? html`<span class="${typeTag}">${described.tag}</span><br />` : ''}
+        ${described.details}
+      </td>
       <td class="${actions}">
-        <form method="post" action="${page}/toggle">
+        <form method="post" action="${page}/toggle" data-toggle>
           <input type="hidden" name="key" value="${key}" />
           <button type="submit" class="${secondary}">
             ${described.enabled ? 'Disable' : 'Enable'}

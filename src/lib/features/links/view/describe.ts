@@ -5,19 +5,19 @@ import type { Html } from './styles/types.ts'
 
 export const lineBreak: Html = html`<br />`
 
+// A tag is shown above the destinations only for links that are not single.
 export function describeLink(value: string): {
-  label: string
+  tag: string | null
   details: unknown[]
   enabled: boolean
 } {
   const link = parseLinkValue(value)
-  let label: string
+  let tag: string | null = null
   let lines: unknown[]
   if (link.type === 'single') {
-    label = 'Single'
     lines = [link.url]
   } else if (link.type === 'split') {
-    label = 'A/B split'
+    tag = 'A/B split'
     const rest = fallbackWeight(link.variants)
     lines = link.variants.map((variant) =>
       variant.enabled
@@ -29,7 +29,7 @@ export function describeLink(value: string): {
       html`${link.fallback} <span class="${muted}">${restLabel}</span>`,
     )
   } else {
-    label = 'IP rules'
+    tag = 'IP rules'
     lines = link.rules.map((rule) =>
       rule.enabled
         ? html`${rule.cidr} → ${rule.url}`
@@ -40,7 +40,7 @@ export function describeLink(value: string): {
     )
   }
   return {
-    label,
+    tag,
     details: lines.flatMap((line, index) =>
       index ? [lineBreak, line] : [line],
     ),
