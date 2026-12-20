@@ -6,9 +6,9 @@ import {
   LOGIN_PATH,
   sessionCookie,
 } from '../../../middleware/auth.ts'
-import { HTML_PAGE_HEADERS, seeOther } from '../../../shared/http.ts'
+import { seeOther } from '../../../shared/http.ts'
 import type { WorkerEnv } from '../../../shared/types.ts'
-import { loginPage } from '../view/page.tsx'
+import { fetchFrontendAsset } from '../../assets/service/assets.ts'
 
 const SAFE_BASE = 'https://shorten-url.invalid'
 
@@ -43,15 +43,8 @@ export async function handleLoginRequest(
     const next = safeNextPath(url.searchParams.get('next'), fallbackNext)
     const current = await authorizeRequest(request, env, APP_GRANT)
     if (current.ok) return seeOther(next)
-    return new Response(
-      request.method === 'HEAD'
-        ? null
-        : await loginPage({
-            next,
-            failed: url.searchParams.get('error') === '1',
-          }),
-      { headers: HTML_PAGE_HEADERS },
-    )
+    // The login page is the frontend shell; it reads next and error from the URL.
+    return fetchFrontendAsset(env, request, '/')
   }
 
   if (request.method !== 'POST')

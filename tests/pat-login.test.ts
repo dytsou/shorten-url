@@ -33,18 +33,25 @@ function postLogin(
 }
 
 describe('PAT login page', () => {
-  it('renders a standalone token form that posts back to /auth', async () => {
+  it('serves the frontend shell at /auth for a visitor without a session', async () => {
+    const env = {
+      ...createAuthEnv(),
+      ASSETS: {
+        fetch: () =>
+          Promise.resolve(
+            new Response('<!doctype html><div id="root"></div>', {
+              headers: { 'content-type': 'text/html;charset=UTF-8' },
+            }),
+          ),
+      },
+    } as unknown as WorkerEnv
     const response = await handleLoginRequest(
       new Request(`${ORIGIN}/auth?next=/shorten`),
-      createAuthEnv(),
+      env,
       '/shorten',
     )
-    const html = await response.text()
     expect(response.status).toBe(200)
-    expect(html).toContain('action="/auth"')
-    expect(html).toContain('name="token"')
-    expect(html).toContain('name="next" value="/shorten"')
-    expect(response.headers.get('x-robots-tag')).toBe('noindex')
+    expect(await response.text()).toContain('id="root"')
   })
 
   it('sends a valid token to the requested page with an HttpOnly session cookie', async () => {
