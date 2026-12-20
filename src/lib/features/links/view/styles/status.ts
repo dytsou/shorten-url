@@ -21,8 +21,9 @@ export const buttons: Css = css`
 `
 
 export const secondary: Css = css`
-  background: #e4e4de;
+  background: #fff;
   color: #1c1c1a;
+  border: 1px solid #8a8a84;
 `
 
 export const danger: Css = css`

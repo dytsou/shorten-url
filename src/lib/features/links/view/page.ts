@@ -10,7 +10,14 @@ import type { Html } from './styles/types.ts'
 // the page is not reloaded. Without JavaScript the forms still redirect.
 const toggleScript: Html = html`<script>
   (() => {
-    const say = document.getElementById("toggle-status");
+    const notice = document.getElementById("toggle-notice");
+    const problem = document.getElementById("toggle-error");
+    const report = (text, isError) => {
+      notice.textContent = isError ? "" : text;
+      notice.hidden = isError || !text;
+      problem.textContent = isError ? text : "";
+      problem.hidden = !isError || !text;
+    };
     const body = document.querySelector("tbody");
     const showEmptyIfNeeded = () => {
       if (!body.querySelector("tr")) {
@@ -37,7 +44,7 @@ const toggleScript: Html = html`<script>
         row.remove();
         body.querySelector("[data-empty]")?.remove();
         showEmptyIfNeeded();
-        say.textContent = "";
+        report("", false);
         try {
           const response = await fetch(form.action, request);
           const data = await response.json().catch(() => null);
@@ -48,17 +55,17 @@ const toggleScript: Html = html`<script>
             window.location.assign(data.previous);
             return;
           }
-          say.textContent = "Deleted /" + data.key + ".";
+          report("Deleted /" + data.key + ".", false);
         } catch (error) {
           body.querySelector("[data-empty]")?.remove();
           parent.insertBefore(row, next);
-          say.textContent = error.message;
+          report(error.message, true);
         }
         return;
       }
       const button = form.querySelector("button");
       button.disabled = true;
-      say.textContent = "";
+      report("", false);
       try {
         const response = await fetch(form.action, request);
         const data = await response.json().catch(() => null);
@@ -70,9 +77,9 @@ const toggleScript: Html = html`<script>
         status.dataset.status = data.enabled ? "enabled" : "disabled";
         status.textContent = data.enabled ? "Enabled" : "Disabled";
         button.textContent = data.enabled ? "Disable" : "Enable";
-        say.textContent = (data.enabled ? "Enabled /" : "Disabled /") + data.key + ".";
+        report((data.enabled ? "Enabled /" : "Disabled /") + data.key + ".", false);
       } catch (error) {
-        say.textContent = error.message;
+        report(error.message, true);
       } finally {
         button.disabled = false;
       }
@@ -163,7 +170,8 @@ export async function pageHtml({
             </p>
             ${noticeBanner}
             ${errorBanner}
-            <p id=\"toggle-status\" role=\"status\" class=\"${muted}\"></p>
+            <p id="toggle-notice" role="status" class="${noticeBox}" hidden></p>
+            <p id="toggle-error" role="alert" class="${errorBox}" hidden></p>
             <form method="get" action="${page}" role="search">
               <label for="q">Search by key</label>
               <input id="q" name="q" type="search" value="${q}" placeholder="promo" maxlength="50" />
