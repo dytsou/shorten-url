@@ -1,16 +1,20 @@
 import { type FormEvent, useRef, useState } from 'react'
 import { z } from 'zod'
 import {
+  type AdvancedInput,
   errorMessage,
   type FrontendConfig,
+  type IpRuleInput,
   type SplitDestinationInput,
   shortenUrl,
 } from '../api/index.ts'
 import { copyText } from '../lib/clipboard.ts'
 import {
   blankDestination,
+  blankRule,
   type DestinationRow,
   fallbackWeight,
+  type IpRuleRow,
 } from '../lib/split.ts'
 
 interface RequestFailure {
@@ -18,6 +22,8 @@ interface RequestFailure {
   status?: number
   message?: string
 }
+
+export type AdvancedMode = AdvancedInput['mode']
 
 const destinationInput = z
   .string()
@@ -32,17 +38,33 @@ export interface ShortenerController {
   copied: boolean
   error: string
   advanced: boolean
+  advancedMode: AdvancedMode
   destinations: DestinationRow[]
+  rules: IpRuleRow[]
   fallback: string
   setLongUrl(value: string): void
   setCustomSlug(value: string): void
   setAdvanced(value: boolean): void
+  setAdvancedMode(mode: AdvancedMode): void
   updateDestination(index: number, patch: Partial<SplitDestinationInput>): void
   addDestination(): void
   removeDestination(index: number): void
+  updateRule(index: number, patch: Partial<IpRuleInput>): void
+  addRule(): void
+  removeRule(index: number): void
   setFallback(value: string): void
   submit(event: FormEvent<HTMLFormElement>): Promise<void>
   copy(): Promise<void>
+}
+
+function advancedInput(
+  mode: AdvancedMode,
+  destinations: DestinationRow[],
+  rules: IpRuleRow[],
+  fallback: string,
+): AdvancedInput {
+  if (mode === 'ip') return { mode, rules, fallback }
+  return { mode, destinations, fallback }
 }
 
 export function useShortener(config: FrontendConfig): ShortenerController {
@@ -53,11 +75,21 @@ export function useShortener(config: FrontendConfig): ShortenerController {
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState('')
   const [advanced, setAdvanced] = useState(false)
-  const nextDestinationId = useRef(1)
+  const [advancedMode, setAdvancedMode] = useState<AdvancedMode>('ab')
+  const nextRowId = useRef(1)
   const [destinations, setDestinations] = useState<DestinationRow[]>(() => [
     { ...blankDestination(), id: 0 },
   ])
+  const [rules, setRules] = useState<IpRuleRow[]>(() => [
+    { ...blankRule(), id: 0 },
+  ])
   const [fallback, setFallback] = useState('')
+
+  function nextId(): number {
+    const id = nextRowId.current
+    nextRowId.current += 1
+    return id
+  }
 
   function updateDestination(
     index: number,
@@ -71,8 +103,7 @@ export function useShortener(config: FrontendConfig): ShortenerController {
   }
 
   function addDestination(): void {
-    const id = nextDestinationId.current
-    nextDestinationId.current += 1
+    const id = nextId()
     setDestinations((current) => [
       ...current,
       {
@@ -86,6 +117,23 @@ export function useShortener(config: FrontendConfig): ShortenerController {
     setDestinations((current) =>
       current.filter((_, position) => position !== index),
     )
+  }
+
+  function updateRule(index: number, patch: Partial<IpRuleInput>): void {
+    setRules((current) =>
+      current.map((rule, position) =>
+        position === index ? { ...rule, ...patch } : rule,
+      ),
+    )
+  }
+
+  function addRule(): void {
+    const id = nextId()
+    setRules((current) => [...current, { ...blankRule(), id }])
+  }
+
+  function removeRule(index: number): void {
+    setRules((current) => current.filter((_, position) => position !== index))
   }
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -109,7 +157,9 @@ export function useShortener(config: FrontendConfig): ShortenerController {
           {
             url: longUrl,
             customSlug,
-            split: advanced ? { destinations, fallback } : null,
+            advanced: advanced
+              ? advancedInput(advancedMode, destinations, rules, fallback)
+              : null,
           },
           config,
         ),
@@ -139,14 +189,20 @@ export function useShortener(config: FrontendConfig): ShortenerController {
     copied,
     error,
     advanced,
+    advancedMode,
     destinations,
+    rules,
     fallback,
     setLongUrl,
     setCustomSlug,
     setAdvanced,
+    setAdvancedMode,
     updateDestination,
     addDestination,
     removeDestination,
+    updateRule,
+    addRule,
+    removeRule,
     setFallback,
     submit,
     copy,

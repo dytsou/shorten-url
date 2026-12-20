@@ -8,14 +8,13 @@ import {
   fieldGroup,
   fieldHelp,
   sectionLabel,
-  splitBlock,
 } from "../styles/shorten-page.ts";
 
 export function SplitFields({ shorten }: Readonly<{ shorten: ShortenerController }>) {
   const remaining = fallbackWeight(shorten.destinations);
 
   return (
-    <div className={String(splitBlock)}>
+    <>
       <div className={String(fieldGroup)}>
         <span className={String(sectionLabel)}>Destinations</span>
         <p className={String(fieldHelp)}>
@@ -81,6 +80,6 @@ export function SplitFields({ shorten }: Readonly<{ shorten: ShortenerController
           </output>
         </div>
       </div>
-    </div>
+    </>
   );
 }

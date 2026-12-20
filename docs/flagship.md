@@ -14,9 +14,8 @@ switch page. It has no JSON editor. It shows two master switches:
 - **A/B test links** (flag `shorten-ab-fallback`)
 - **IP routing links** (flag `shorten-ip-fallback`)
 
-Switching one off sends every link of that type to its fallback. A link that
-you disable on the Short links page still returns 404, and single links are not
-affected by either switch.
+Switching one off sends every link of that type to its fallback, and single
+links are not affected by either switch.
 
 The page creates each switch flag the first time you toggle it. A switch flag
 is a JSON flag with two variations, `normal` and `fallback`, and it serves

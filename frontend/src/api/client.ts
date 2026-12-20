@@ -1,5 +1,6 @@
 import { workerUrl } from './config.ts'
 import type {
+  AdvancedInput,
   FetchLike,
   FetchResponseLike,
   FrontendConfig,
@@ -89,25 +90,37 @@ export async function requestJson(
   return responseBody
 }
 
+function advancedFields(advanced: AdvancedInput): Record<string, unknown> {
+  if (advanced.mode === 'ip') {
+    return {
+      mode: 'ip',
+      rules: advanced.rules.map((rule) => ({
+        cidr: rule.cidr.trim(),
+        url: rule.url.trim(),
+        enabled: rule.enabled,
+      })),
+      fallback: advanced.fallback.trim(),
+    }
+  }
+  return {
+    mode: 'ab',
+    variants: advanced.destinations.map((destination) => ({
+      url: destination.url.trim(),
+      weight: destination.weight.trim(),
+      enabled: destination.enabled,
+    })),
+    fallback: advanced.fallback.trim(),
+  }
+}
+
 function shortenPayload({
   url,
   customSlug,
-  split,
+  advanced,
 }: ShortenInput): Record<string, unknown> {
   const slug = customSlug?.trim()
   const slugField = slug ? { custom_slug: slug } : {}
-  if (split) {
-    return {
-      mode: 'ab',
-      variants: split.destinations.map((destination) => ({
-        url: destination.url.trim(),
-        weight: destination.weight.trim(),
-        enabled: destination.enabled,
-      })),
-      fallback: split.fallback.trim(),
-      ...slugField,
-    }
-  }
+  if (advanced) return { ...advancedFields(advanced), ...slugField }
   return { url: url.trim(), ...slugField }
 }
 

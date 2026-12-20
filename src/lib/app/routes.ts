@@ -1,9 +1,8 @@
 import { type Context, Hono } from 'hono'
-import { handleLinksPage } from '../features/links/handler/index.ts'
 import { handleLoginRequest } from '../features/pat-login/handler/index.ts'
 import { handleFlagshipPage } from '../features/routing-switches/handler/page.ts'
 import { handleAdminRequest, LOGIN_PATH } from '../middleware/auth.ts'
-import { flagshipPagePath, linksPagePath } from '../shared/paths.ts'
+import { flagshipPagePath } from '../shared/paths.ts'
 import type { WorkerEnv } from '../shared/types.ts'
 import type { AppServices } from './container.ts'
 import { docsResponse } from './docs.ts'
@@ -41,15 +40,8 @@ async function apiResponse(
 }
 
 export function buildApp(services: AppServices): Hono<AppEnv> {
-  const {
-    homePath,
-    shortenPath,
-    worker,
-    shortener,
-    flagRoutes,
-    flagshipAdapter,
-  } = services
-  const linksPage = linksPagePath(homePath)
+  const { homePath, shortenPath, shortener, flagRoutes, flagshipAdapter } =
+    services
   const flagshipPage = flagshipPagePath(homePath)
   const app = new Hono<AppEnv>()
   app.onError((error) => {
@@ -58,8 +50,6 @@ export function buildApp(services: AppServices): Hono<AppEnv> {
 
   const admin = (c: Context<AppEnv>): Response | Promise<Response> =>
     handleAdminRequest(c.req.raw, c.env)
-  const links = (c: Context<AppEnv>): Promise<Response> =>
-    handleLinksPage(c.req.raw, c.env, { homePath, worker })
   const flagship = (c: Context<AppEnv>): Promise<Response> =>
     handleFlagshipPage(c.req.raw, c.env, {
       adapter: flagshipAdapter,
@@ -72,8 +62,6 @@ export function buildApp(services: AppServices): Hono<AppEnv> {
   app.all('/admin', admin)
   app.all('/admin/*', admin)
   app.all(LOGIN_PATH, (c) => handleLoginRequest(c.req.raw, c.env, homePath))
-  app.all(linksPage, links)
-  app.all(`${linksPage}/*`, links)
   app.all(flagshipPage, flagship)
   app.all(`${flagshipPage}/*`, flagship)
   app.all('*', async (c, next) => {

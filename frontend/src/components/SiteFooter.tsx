@@ -1,4 +1,4 @@
-import { flagshipPageHref, linksPageHref } from "../api/index.ts";
+import { flagshipPageHref } from "../api/index.ts";
 import { appFooter } from "../styles/footer.ts";
 
 export function SiteFooter({ homePath }: Readonly<{ homePath: string }>) {
@@ -10,7 +10,6 @@ export function SiteFooter({ homePath }: Readonly<{ homePath: string }>) {
         </a>
         <a href="/about">Docs</a>
         <a href="/api/">API</a>
-        <a href={linksPageHref(homePath)}>Links</a>
         <a href={flagshipPageHref(homePath)}>Flagship</a>
       </nav>
       <p>

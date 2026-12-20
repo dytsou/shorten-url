@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   createFrontendConfig,
   flagshipPageHref,
-  linksPageHref,
   normalizePath,
   shortenUrl,
   workerUrl,
@@ -128,7 +127,8 @@ describe('frontend API calls', () => {
     await shortenUrl(
       {
         url: '',
-        split: {
+        advanced: {
+          mode: 'ab',
           destinations: [
             { url: ' https://a.example/ ', weight: ' 60 ', enabled: true },
             { url: 'https://b.example/', weight: '20', enabled: false },
@@ -152,6 +152,55 @@ describe('frontend API calls', () => {
       fallback: 'https://c.example/',
     })
   })
+
+  it('posts IP rules with trimmed ranges, destinations, and the default', async () => {
+    const config = {
+      workerOrigin: 'https://worker.example',
+      shortenApiPath: '/',
+    }
+    const calls: Array<{ options: { body: string } }> = []
+    await shortenUrl(
+      {
+        url: '',
+        customSlug: 'vip',
+        advanced: {
+          mode: 'ip',
+          rules: [
+            {
+              cidr: ' 203.0.113.0/24 ',
+              url: ' https://vip.example/ ',
+              enabled: true,
+            },
+            {
+              cidr: '198.51.100.0/24',
+              url: 'https://off.example/',
+              enabled: false,
+            },
+          ],
+          fallback: ' https://default.example/ ',
+        },
+      },
+      config,
+      async (_url, options) => {
+        calls.push({ options: options as never })
+        return response({ short_url: 'https://worker.example/vip' }, 201)
+      },
+    )
+
+    expect(JSON.parse(calls[0]?.options.body ?? '{}')).toEqual({
+      mode: 'ip',
+      rules: [
+        { cidr: '203.0.113.0/24', url: 'https://vip.example/', enabled: true },
+        {
+          cidr: '198.51.100.0/24',
+          url: 'https://off.example/',
+          enabled: false,
+        },
+      ],
+      fallback: 'https://default.example/',
+      custom_slug: 'vip',
+    })
+  })
 })
 
 describe('Flagship page link', () => {
@@ -159,12 +208,5 @@ describe('Flagship page link', () => {
     expect(flagshipPageHref('/shorten')).toBe('/shorten/flagship')
     expect(flagshipPageHref('/shorten/')).toBe('/shorten/flagship')
     expect(flagshipPageHref('/')).toBe('/flagship')
-  })
-})
-
-describe('Links page link', () => {
-  it('follows the app path', () => {
-    expect(linksPageHref('/shorten')).toBe('/shorten/links')
-    expect(linksPageHref('/')).toBe('/links')
   })
 })

@@ -11,15 +11,28 @@ export interface SplitDestinationInput {
   enabled: boolean
 }
 
-export interface SplitInput {
-  destinations: SplitDestinationInput[]
-  fallback: string
+export interface IpRuleInput {
+  cidr: string
+  url: string
+  enabled: boolean
 }
+
+export type AdvancedInput =
+  | {
+      mode: 'ab'
+      destinations: SplitDestinationInput[]
+      fallback: string
+    }
+  | {
+      mode: 'ip'
+      rules: IpRuleInput[]
+      fallback: string
+    }
 
 export interface ShortenInput {
   url: string
   customSlug?: string | null
-  split?: SplitInput | null
+  advanced?: AdvancedInput | null
 }
 
 export interface MetaElementLike {
