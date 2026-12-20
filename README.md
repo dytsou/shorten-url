@@ -9,14 +9,16 @@ A URL shortener built with Cloudflare Workers, Cloudflare KV, and a responsive R
 
 - **URL Shortening**: Create short links stored in Cloudflare KV and redirect with HTTP 302
 - **Custom Slugs**: Optionally choose a slug using letters, numbers, hyphens, or underscores
+- **Advanced Routing**: Build A/B splits and IP rules, each with a fallback, from the Shorten URL page
 - **Access Tokens**: Shortening and the settings API require a personal access token from `@dytsou/pattern`
 - **Responsive Design**: Worker-hosted React interface supports desktop and mobile screens
-- **Flagship Controls**: Shorten and protected Flagship views share one interface
+- **Links Management**: Search, page through, enable, disable, and delete links at `/shorten/links`
+- **Routing Switches**: Turn the A/B and IP routing switches on or off at `/shorten/flagship`, backed by Flagship
 - **Unique Links**: Optionally reuse the same short key when the destination URL already exists
 - **URL Safety**: Validate submitted URLs and optionally check redirect destinations with Google Safe Browsing
 - **Copy Support**: Copy shortened URLs with a manual-selection fallback
 - **Hosted Error Pages**: Configure external 404, error, Safe Browsing warning, and no-referrer pages
-- **API Documentation**: Static Swagger UI with an OpenAPI 3.1 specification
+- **API Documentation**: API reference in [docs/api.md](docs/api.md), with a Swagger UI served at `/api/`
 - **Worker Observability**: Structured logs and traces are supported
 
 The Worker does not implement click analytics, per-IP rate limiting, or blocked-domain lists. The similarly named settings in `config/config.ts` are not used by the current Worker.
@@ -92,7 +94,7 @@ For custom error and interstitial pages, set `frontend.pagesBase` to the directo
 
 The Worker returns short URLs using the request's origin, so configure its public domain in Cloudflare separately from `frontend.url`.
 
-## 🔀 Short link routing
+## Short link routing
 
 `POST /` can create three kinds of short links:
 
@@ -106,7 +108,7 @@ The A/B test and IP routing switches on the Flagship page (`/shorten/flagship`) 
 
 Sign in and open `/shorten/links` to view, enable, disable, or delete links. Create links on the Shorten URL page. Changes can take about a minute to reach every location.
 
-## 🔑 Access Tokens
+## Access Tokens
 
 Shortening (`POST` to the home path: `POST /` by default, `POST /shorten` when `FRONTEND_HOME_PATH=/shorten`) and the Flagship settings API (`/settings/api/*`) require a personal access token issued by [`@dytsou/pattern`](https://www.npmjs.com/package/@dytsou/pattern). Send it as `Authorization: Bearer <token>`.
 
@@ -118,7 +120,7 @@ Shortening (`POST` to the home path: `POST /` by default, `POST /shorten` when `
 
 Grants for owner and member tokens are defined in `src/middleware/auth.ts`. Revoke a token on `/admin/manage/`; revocation reaches every location within about a minute.
 
-## ⚙️ Configuration Options
+## Configuration Options
 
 ### Frontend Configuration
 
@@ -162,7 +164,7 @@ Grants for owner and member tokens are defined in `src/middleware/auth.ts`. Revo
 | ---------------------- | -------------------------------------------------------------------- | --------- |
 | `storage.binding_name` | Worker reads KV from `env.LINKS`; this config value is not consulted | `"LINKS"` |
 
-## 🔧 Advanced Setup
+## Advanced Setup
 
 ### Custom Domain
 
@@ -195,73 +197,13 @@ The Worker fetches optional error and interstitial pages from `frontend.pagesBas
 
 These files are not included in this repository. The Worker fetches their current contents from your static host when needed.
 
-## 📖 API Documentation
+## API Documentation
 
-The API reference is a static Swagger UI built from `docs/api/` and bundled into Worker assets. `/api` redirects to `/api/`, where the interactive reference is served.
+The HTTP API is documented in [docs/api.md](docs/api.md). It covers the shortening endpoint with its single, A/B split, and IP rule request shapes, the redirect, the admin page endpoints, and the Flagship management API.
 
-### OpenAPI Specification
+The interactive reference is served by the Worker at `/api/`. The OpenAPI 3.1.0 source is [docs/api/openapi.yaml](docs/api/openapi.yaml), and [docs/api/index.html](docs/api/index.html) can be opened locally.
 
-- **Format**: OpenAPI 3.1.0
-- **Location**: [docs/api/openapi.yaml](docs/api/openapi.yaml)
-- **Interactive UI**: [docs/api/index.html](docs/api/index.html), bundled into Worker assets and served at `/api/`
-- **Offline Access**: [docs/api/index.html](docs/api/index.html) for local viewing
-
-### Shorten URL
-
-**POST** `/`
-
-```json
-{
-  "url": "https://example.com/very-long-url",
-  "custom_slug": "my-link"
-}
-```
-
-The endpoint is `SHORTEN_API_PATH` when it is set. Otherwise it is the home path: `POST /` by default, and `POST /shorten` when the page is mounted at `/shorten` through `FRONTEND_HOME_PATH`. `custom_slug` is optional. The default Worker template requires a Bearer access token before creating a link.
-
-**Response (201 Created):**
-
-```json
-{
-  "short_url": "https://your-worker-domain.example/abc123"
-}
-```
-
-**Error Response:**
-
-```json
-{
-  "status": 400,
-  "message": "Invalid URL format"
-}
-```
-
-### Access Short URL
-
-**GET** `/{key}`
-
-Redirects to the stored destination with HTTP 302. Query parameters from the short URL are appended to the destination.
-
-### Additional Endpoints
-
-- **GET** `/` - Serves the public documentation landing page on production
-- **GET** `/shorten` - Serves the Worker-hosted React interface on production
-- **OPTIONS** - Returns a CORS preflight response
-
-### Flagship Management API
-
-The authenticated control plane manages the `shorten-routing` flag under `/settings/api`. Every request needs an `Authorization: Bearer <token>` header with a member or owner token. Writes send `application/json`.
-
-| Method | Path                                         | Purpose                                                   |
-| ------ | -------------------------------------------- | --------------------------------------------------------- |
-| `GET`  | `/settings/api/flags`                        | Read the saved shortening flag                            |
-| `POST` | `/settings/api/flag`                         | Create the `shorten-routing` flag                         |
-| `PUT`  | `/settings/api/flag/shorten-routing`         | Save a draft with `expectedUpdatedAt` concurrency control |
-| `POST` | `/settings/api/flag/shorten-routing/publish` | Publish the saved version                                 |
-
-Targeting rules are evaluated by ascending priority. Conditions in a rule are combined with AND and can target country, region, continent, timezone, browser language, or UTM source, medium, and campaign. Supported operators are `equals`, `not_equals`, `contains`, `starts_with`, `ends_with`, `in`, and `not_in`. A rule can also set `rolloutPercentage` from 0 to 100; the Worker uses a stable visitor key for the canary assignment. See the OpenAPI schema for request and response shapes.
-
-## 🛠️ Development
+## Development
 
 ### Local Development
 
@@ -276,7 +218,7 @@ curl -X POST http://localhost:8787/ \
   -d '{"url": "https://example.com"}'
 ```
 
-The Worker combines built-in defaults with non-secret bindings in `cloudflare.config.ts`; keep credentials in Worker secrets. Run `pnpm test` to execute the Worker tests.
+The Worker combines built-in defaults with non-secret bindings in `cloudflare.config.ts`; keep credentials in Worker secrets. Run `pnpm test` for the Worker and frontend tests, `pnpm typecheck` for type checks, and `pnpm check:ci` for Biome.
 
 ### File Structure
 
@@ -285,13 +227,17 @@ shorten-url/
 ├── src/
 │   ├── app/                 # Hono routes, service container, and fallback page flow
 │   ├── middleware/          # Cross-cutting authentication and fetch observability
-│   ├── features/            # One folder per feature: handler, service, view, domain
-│   ├── shared/              # Constants, crypto, config, responses, Zod validation, link model and store, logging
+│   ├── features/            # One folder per feature: handler, service, domain
+│   ├── shared/              # Constants, crypto, responses, validation, link model, API contract, logging
 │   └── worker.ts            # Worker entrypoint
-├── frontend/               # React product UI, about-page template, and build configuration
+├── frontend/               # React product UI (src/), about-page template, and build configuration
+├── scripts/                # Deploy and Flagship setup scripts
+├── tests/                  # Vitest suites for the Worker and frontend helpers
 ├── docs/
 │   ├── index.html          # Documentation site homepage
 │   ├── about.md            # Content rendered as the /about website page
+│   ├── api.md              # API reference
+│   ├── flagship.md         # Routing switches and Flagship setup
 │   └── api/
 │       ├── index.html      # Swagger UI for API docs
 │       └── openapi.yaml    # OpenAPI 3.1.0 specification
