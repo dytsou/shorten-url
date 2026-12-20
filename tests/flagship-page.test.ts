@@ -11,7 +11,40 @@ import type { WorkerEnv } from '../src/shared/types.ts'
 import { createAuthEnv, mintToken } from './mocks/pattern-tokens.ts'
 
 const ORIGIN = 'https://short.example'
+const PAGE = `${ORIGIN}/shorten/flagship`
 const SHELL = '<!doctype html><div id="root"></div>'
+
+const SWITCH_CASES = [
+  {
+    kind: 'ab',
+    forceFallback: 'true',
+    flag: 'shorten-ab-fallback',
+    enabled: true,
+    notice: 'switched off',
+  },
+  {
+    kind: 'ip',
+    forceFallback: 'false',
+    flag: 'shorten-ip-fallback',
+    enabled: false,
+    notice: 'switched on',
+  },
+]
+
+const REFUSED_SWITCHES = [
+  {
+    name: 'an unknown switch',
+    fields: { kind: 'geo', forceFallback: 'true' },
+    origin: ORIGIN,
+    status: 400,
+  },
+  {
+    name: 'a cross-origin request',
+    fields: { kind: 'ab', forceFallback: 'true' },
+    origin: 'https://attacker.example',
+    status: 403,
+  },
+]
 
 type MockAdapter = {
   listFlags: ReturnType<typeof vi.fn>
@@ -47,7 +80,7 @@ async function session(): Promise<{ env: WorkerEnv; cookie: string }> {
 }
 
 function stateRequest(cookie: string): Request {
-  return new Request(`${ORIGIN}/shorten/flagship/api`, { headers: { cookie } })
+  return new Request(`${PAGE}/api`, { headers: { cookie } })
 }
 
 function switchRequest(
@@ -55,7 +88,7 @@ function switchRequest(
   fields: Record<string, string>,
   origin = ORIGIN,
 ): Request {
-  return new Request(`${ORIGIN}/shorten/flagship/switch`, {
+  return new Request(`${PAGE}/switch`, {
     method: 'POST',
     headers: {
       cookie,
@@ -67,27 +100,39 @@ function switchRequest(
   })
 }
 
-async function state(
+// Runs the page handler the way the Worker does, against a Flagship mock.
+function callPage(
   env: WorkerEnv,
-  cookie: string,
-  flagship: MockAdapter,
-): Promise<SwitchesPage> {
-  const response = await handleFlagshipPage(stateRequest(cookie), env, {
+  request: Request,
+  flagship: MockAdapter = adapter(),
+): Promise<Response> {
+  return handleFlagshipPage(request, env, {
     adapter: asAdapter(flagship),
     homePath: '/shorten',
   })
+}
+
+async function state(
+  env: WorkerEnv,
+  cookie: string,
+  flagship: MockAdapter = adapter(),
+): Promise<SwitchesPage> {
+  const response = await callPage(env, stateRequest(cookie), flagship)
   expect(response.status).toBe(200)
   return (await response.json()) as SwitchesPage
+}
+
+function forceFallbackOf(
+  page: SwitchesPage,
+  kind: string,
+): boolean | undefined {
+  return page.switches.find((row) => row.kind === kind)?.forceFallback
 }
 
 describe('routing switch page', () => {
   it('sends a visitor without a session to the token page', async () => {
     const { env } = await session()
-    const response = await handleFlagshipPage(
-      new Request(`${ORIGIN}/shorten/flagship`),
-      env,
-      { adapter: asAdapter(adapter()), homePath: '/shorten' },
-    )
+    const response = await callPage(env, new Request(PAGE))
     expect(response.status).toBe(303)
     expect(response.headers.get('location')).toBe(
       '/auth?next=%2Fshorten%2Fflagship',
@@ -96,10 +141,9 @@ describe('routing switch page', () => {
 
   it('serves the frontend shell to a signed-in visitor', async () => {
     const { env, cookie } = await session()
-    const response = await handleFlagshipPage(
-      new Request(`${ORIGIN}/shorten/flagship`, { headers: { cookie } }),
+    const response = await callPage(
       env,
-      { adapter: asAdapter(adapter()), homePath: '/shorten' },
+      new Request(PAGE, { headers: { cookie } }),
     )
     expect(response.status).toBe(200)
     expect(await response.text()).toBe(SHELL)
@@ -107,7 +151,7 @@ describe('routing switch page', () => {
 
   it('lists both switches on when no switch flags exist', async () => {
     const { env, cookie } = await session()
-    const page = await state(env, cookie, adapter())
+    const page = await state(env, cookie)
     expect(page.loadError).toBe('')
     expect(page.switches.map((row) => [row.kind, row.forceFallback])).toEqual([
       ['ab', false],
@@ -128,21 +172,13 @@ describe('routing switch page', () => {
           .mockResolvedValue([{ key: 'shorten-ab-fallback', enabled: true }]),
       }),
     )
-    expect(page.switches.find((row) => row.kind === 'ab')?.forceFallback).toBe(
-      true,
-    )
-    expect(page.switches.find((row) => row.kind === 'ip')?.forceFallback).toBe(
-      false,
-    )
+    expect(forceFallbackOf(page, 'ab')).toBe(true)
+    expect(forceFallbackOf(page, 'ip')).toBe(false)
   })
 
   it('requires a session for the switch state API', async () => {
     const { env } = await session()
-    const response = await handleFlagshipPage(
-      new Request(`${ORIGIN}/shorten/flagship/api`),
-      env,
-      { adapter: asAdapter(adapter()), homePath: '/shorten' },
-    )
+    const response = await callPage(env, new Request(`${PAGE}/api`))
     expect(response.status).toBe(401)
     expect(((await response.json()) as ApiError).error).toContain('Sign in')
   })
@@ -164,66 +200,40 @@ describe('routing switch page', () => {
     expect(page.switches).toHaveLength(2)
   })
 
-  it('switches A/B test links off by enabling their fallback flag', async () => {
-    const { env, cookie } = await session()
-    const flagship = adapter()
-    const response = await handleFlagshipPage(
-      switchRequest(cookie, { kind: 'ab', forceFallback: 'true' }),
-      env,
-      { adapter: asAdapter(flagship), homePath: '/shorten' },
-    )
-    expect(response.status).toBe(200)
-    const result = (await response.json()) as SwitchResult
-    expect(result.notice).toContain('switched off')
-    expect(flagship.upsertProviderFlag).toHaveBeenCalledWith(
-      'shorten-ab-fallback',
-      expect.objectContaining({ key: 'shorten-ab-fallback', enabled: true }),
-    )
-  })
+  it.each(SWITCH_CASES)(
+    'switches $kind links by setting their fallback flag to $enabled',
+    async ({ kind, forceFallback, flag, enabled, notice }) => {
+      const { env, cookie } = await session()
+      const flagship = adapter()
+      const response = await callPage(
+        env,
+        switchRequest(cookie, { kind, forceFallback }),
+        flagship,
+      )
+      expect(response.status).toBe(200)
+      const result = (await response.json()) as SwitchResult
+      expect(result.notice).toContain(notice)
+      expect(flagship.upsertProviderFlag).toHaveBeenCalledWith(
+        flag,
+        expect.objectContaining({ key: flag, enabled }),
+      )
+    },
+  )
 
-  it('switches IP routing links back on by disabling their fallback flag', async () => {
-    const { env, cookie } = await session()
-    const flagship = adapter()
-    const response = await handleFlagshipPage(
-      switchRequest(cookie, { kind: 'ip', forceFallback: 'false' }),
-      env,
-      { adapter: asAdapter(flagship), homePath: '/shorten' },
-    )
-    const result = (await response.json()) as SwitchResult
-    expect(result.notice).toContain('switched on')
-    expect(flagship.upsertProviderFlag).toHaveBeenCalledWith(
-      'shorten-ip-fallback',
-      expect.objectContaining({ key: 'shorten-ip-fallback', enabled: false }),
-    )
-  })
-
-  it('rejects an unknown switch without touching Flagship', async () => {
-    const { env, cookie } = await session()
-    const flagship = adapter()
-    const response = await handleFlagshipPage(
-      switchRequest(cookie, { kind: 'geo', forceFallback: 'true' }),
-      env,
-      { adapter: asAdapter(flagship), homePath: '/shorten' },
-    )
-    expect(response.status).toBe(400)
-    expect(flagship.upsertProviderFlag).not.toHaveBeenCalled()
-  })
-
-  it('refuses a cross-origin switch even with a valid session', async () => {
-    const { env, cookie } = await session()
-    const flagship = adapter()
-    const response = await handleFlagshipPage(
-      switchRequest(
-        cookie,
-        { kind: 'ab', forceFallback: 'true' },
-        'https://attacker.example',
-      ),
-      env,
-      { adapter: asAdapter(flagship), homePath: '/shorten' },
-    )
-    expect(response.status).toBe(403)
-    expect(flagship.upsertProviderFlag).not.toHaveBeenCalled()
-  })
+  it.each(REFUSED_SWITCHES)(
+    'refuses $name without touching Flagship',
+    async ({ fields, origin, status }) => {
+      const { env, cookie } = await session()
+      const flagship = adapter()
+      const response = await callPage(
+        env,
+        switchRequest(cookie, fields, origin),
+        flagship,
+      )
+      expect(response.status).toBe(status)
+      expect(flagship.upsertProviderFlag).not.toHaveBeenCalled()
+    },
+  )
 
   it('returns the Flagship error status when the write fails', async () => {
     const { env, cookie } = await session()
@@ -234,10 +244,10 @@ describe('routing switch page', () => {
           new FlagshipManagementError('Flagship refused', 409),
         ),
     })
-    const response = await handleFlagshipPage(
-      switchRequest(cookie, { kind: 'ab', forceFallback: 'true' }),
+    const response = await callPage(
       env,
-      { adapter: asAdapter(flagship), homePath: '/shorten' },
+      switchRequest(cookie, { kind: 'ab', forceFallback: 'true' }),
+      flagship,
     )
     expect(response.status).toBe(409)
     expect(((await response.json()) as ApiError).error).toBe('Flagship refused')
