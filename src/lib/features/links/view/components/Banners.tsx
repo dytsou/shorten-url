@@ -1,9 +1,15 @@
-import { cx } from "hono/css";
-import type { JSX } from "hono/jsx/jsx-runtime";
-import { errorBox, noticeBox, toast } from "../styles/status.ts";
+import { cx } from 'hono/css'
+import type { JSX } from 'hono/jsx/jsx-runtime'
+import { errorBox, noticeBox, toast } from '../styles/status.ts'
 
 // Messages from a plain form post, shown in place.
-export function FlashBanners({ notice, error }: { notice: string; error: string }): JSX.Element {
+export function FlashBanners({
+  notice,
+  error,
+}: {
+  notice: string
+  error: string
+}): JSX.Element {
   return (
     <>
       {notice ? (
@@ -17,7 +23,7 @@ export function FlashBanners({ notice, error }: { notice: string; error: string 
         </p>
       ) : null}
     </>
-  );
+  )
 }
 
 // Popouts for background actions. They float at the top of the window and
@@ -28,5 +34,5 @@ export function ToastRegions(): JSX.Element {
       <p id="toggle-notice" role="status" class={cx(noticeBox, toast)} hidden />
       <p id="toggle-error" role="alert" class={cx(errorBox, toast)} hidden />
     </>
-  );
+  )
 }

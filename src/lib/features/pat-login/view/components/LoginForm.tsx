@@ -1,7 +1,13 @@
-import type { JSX } from "hono/jsx/jsx-runtime";
-import { LOGIN_PATH } from "../../../../middleware/auth.ts";
+import type { JSX } from 'hono/jsx/jsx-runtime'
+import { LOGIN_PATH } from '../../../../middleware/auth.ts'
 
-export function LoginForm({ next, failed }: { next: string; failed: boolean }): JSX.Element {
+export function LoginForm({
+  next,
+  failed,
+}: {
+  next: string
+  failed: boolean
+}): JSX.Element {
   return (
     <main>
       <h1>Enter your access token</h1>
@@ -25,5 +31,5 @@ export function LoginForm({ next, failed }: { next: string; failed: boolean }): 
         <button type="submit">Continue</button>
       </form>
     </main>
-  );
+  )
 }

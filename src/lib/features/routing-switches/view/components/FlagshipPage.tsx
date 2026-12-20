@@ -1,9 +1,9 @@
-import type { JSX } from "hono/jsx/jsx-runtime";
-import { raw } from "hono/utils/html";
-import { flagshipStyles } from "../styles.ts";
-import type { PageInput } from "../types.ts";
-import { StatusBanners } from "./StatusBanners.tsx";
-import { SwitchCard } from "./SwitchCard.tsx";
+import type { JSX } from 'hono/jsx/jsx-runtime'
+import { raw } from 'hono/utils/html'
+import { flagshipStyles } from '../styles.ts'
+import type { PageInput } from '../types.ts'
+import { StatusBanners } from './StatusBanners.tsx'
+import { SwitchCard } from './SwitchCard.tsx'
 
 export function FlagshipPage({
   page,
@@ -26,20 +26,27 @@ export function FlagshipPage({
       <body>
         <main>
           <p>
-            <a href={homePath}>← Shorten URL</a> · <a href={linksPage}>Short links</a>
+            <a href={homePath}>← Shorten URL</a> ·{' '}
+            <a href={linksPage}>Short links</a>
           </p>
           <h1>Routing switches</h1>
           <p class="muted">
-            A switch changes routing for one kind of short link at a time. Switched off, every link
-            of that type sends visitors to its fallback. A link you disable on the Short links page
-            still returns 404.
+            A switch changes routing for one kind of short link at a time.
+            Switched off, every link of that type sends visitors to its
+            fallback. A link you disable on the Short links page still returns
+            404.
           </p>
           <StatusBanners notice={notice} error={error} loadError={loadError} />
           {switches.map((row) => (
-            <SwitchCard key={row.kind} row={row} page={page} loadError={loadError} />
+            <SwitchCard
+              key={row.kind}
+              row={row}
+              page={page}
+              loadError={loadError}
+            />
           ))}
         </main>
       </body>
     </html>
-  );
+  )
 }

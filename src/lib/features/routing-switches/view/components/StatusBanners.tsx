@@ -1,13 +1,13 @@
-import type { JSX } from "hono/jsx/jsx-runtime";
+import type { JSX } from 'hono/jsx/jsx-runtime'
 
 export function StatusBanners({
   notice,
   error,
   loadError,
 }: {
-  notice: string;
-  error: string;
-  loadError: string;
+  notice: string
+  error: string
+  loadError: string
 }): JSX.Element {
   return (
     <>
@@ -27,5 +27,5 @@ export function StatusBanners({
         </p>
       ) : null}
     </>
-  );
+  )
 }
