@@ -1,5 +1,4 @@
 import type { AdvancedMode, ShortenerController } from "../hooks/useShortener.ts";
-import { enabledWeightTotal, isOverweight } from "../lib/split.ts";
 import { buttonPrimary, buttonWide } from "../styles/button.ts";
 import { joinClasses } from "../styles/classes.ts";
 import {
@@ -25,10 +24,6 @@ export interface ShortenFormProps {
 }
 
 export function ShortenForm({ shorten, hostLabel }: Readonly<ShortenFormProps>) {
-  const weightUsed = enabledWeightTotal(shorten.destinations);
-  const overweight =
-    shorten.advanced && shorten.advancedMode === "ab" && isOverweight(shorten.destinations);
-
   return (
     <form className={String(shortenCard)} onSubmit={(event) => void shorten.submit(event)}>
       <div className={String(fieldGroup)}>
@@ -100,16 +95,15 @@ export function ShortenForm({ shorten, hostLabel }: Readonly<ShortenFormProps>) 
           </div>
           <p className={String(fieldHelp)}>Leave blank to generate a short key automatically.</p>
         </div>
-        {overweight && (
-          <p className={String(statusError)} role="alert">
-            Enabled destinations add up to {weightUsed}%. They must total 100% or less; the fallback
-            gets the rest.
+        {shorten.typed && shorten.problems.length > 0 && (
+          <p className={String(statusError)} role="status">
+            {shorten.problems[0]}
           </p>
         )}
         <button
           className={joinClasses(buttonPrimary, buttonWide)}
           type="submit"
-          disabled={shorten.busy || overweight}
+          disabled={shorten.busy || shorten.problems.length > 0}
         >
           {shorten.busy ? "Creating link…" : "Shorten URL"}
         </button>
