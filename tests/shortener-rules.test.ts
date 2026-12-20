@@ -3,7 +3,15 @@ import {
   hasTypedInput,
   type ShortenRuleInput,
   shortenProblems,
+  slugProblems,
 } from '../frontend/src/lib/shortener-rules.ts'
+import type { SlugRules } from '../frontend/src/lib/slug-rules.ts'
+
+const rules: SlugRules = {
+  customLink: true,
+  maxLength: 50,
+  reservedSlugs: ['admin', 'settings'],
+}
 
 const base: ShortenRuleInput = {
   advanced: false,
@@ -12,6 +20,8 @@ const base: ShortenRuleInput = {
   destinations: [],
   rules: [],
   fallback: '',
+  slug: '',
+  slugRules: rules,
 }
 
 const ab = (
@@ -185,5 +195,54 @@ describe('when to show a hint', () => {
     expect(hasTypedInput(ab([dest('', '50')], ''))).toBe(false)
     expect(hasTypedInput(ab([dest('https://a.example/')]))).toBe(true)
     expect(hasTypedInput(ip([rule('203.0.113.0/24', '')]))).toBe(true)
+  })
+})
+
+describe('custom slug', () => {
+  it('is optional', () => {
+    expect(slugProblems('', rules)).toEqual([])
+  })
+
+  it('accepts letters, numbers, hyphens, and underscores', () => {
+    expect(slugProblems('campaign_2026-a', rules)).toEqual([])
+  })
+
+  it('rejects characters outside the pattern', () => {
+    expect(slugProblems('bad slug!', rules)).toEqual([
+      expect.stringContaining('Custom slugs use'),
+    ])
+  })
+
+  it('allows up to the maximum length and rejects one more character', () => {
+    expect(slugProblems('a'.repeat(50), rules)).toEqual([])
+    expect(slugProblems('a'.repeat(51), rules)).toEqual([
+      expect.stringContaining('up to 50'),
+    ])
+  })
+
+  it('rejects a reserved word in any case', () => {
+    expect(slugProblems('Admin', rules)).toEqual([
+      expect.stringContaining('reserved word'),
+    ])
+  })
+
+  it('rejects any slug when custom slugs are turned off', () => {
+    expect(slugProblems('campaign', { ...rules, customLink: false })).toEqual([
+      expect.stringContaining('turned off'),
+    ])
+    expect(slugProblems('', { ...rules, customLink: false })).toEqual([])
+  })
+
+  it('blocks the form for a bad slug even when the URL is valid', () => {
+    const problems = shortenProblems({
+      ...base,
+      url: 'https://example.com/a',
+      slug: 'bad slug!',
+    })
+    expect(problems).toEqual([expect.stringContaining('Custom slugs use')])
+  })
+
+  it('counts a typed slug as typed input', () => {
+    expect(hasTypedInput({ ...base, slug: 'x' })).toBe(true)
   })
 })

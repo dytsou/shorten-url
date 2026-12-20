@@ -13,6 +13,7 @@ import {
   type ShortenRuleInput,
   shortenProblems,
 } from '../lib/shortener-rules.ts'
+import { slugRules } from '../lib/slug-rules.ts'
 import {
   blankDestination,
   blankRule,
@@ -144,6 +145,8 @@ export function useShortener(config: FrontendConfig): ShortenerController {
     destinations,
     rules,
     fallback,
+    slug: customSlug,
+    slugRules,
   }
   const problems = shortenProblems(rulesInput)
   const typed = hasTypedInput(rulesInput)
