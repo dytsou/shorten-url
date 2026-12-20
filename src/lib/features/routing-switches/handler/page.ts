@@ -6,7 +6,7 @@ import {
   rejectUnauthorized,
 } from '../../../middleware/auth.ts'
 import { HTML_PAGE_HEADERS, seeOther } from '../../../shared/http.ts'
-import { flagshipPagePath } from '../../../shared/paths.ts'
+import { flagshipPagePath, linksPagePath } from '../../../shared/paths.ts'
 import type { WorkerEnv } from '../../../shared/types.ts'
 import {
   isSwitchKind,
@@ -66,6 +66,7 @@ export async function renderPage(
   return new Response(
     pageHtml({
       page: ctx.page,
+      linksPage: linksPagePath(ctx.homePath),
       homePath: ctx.homePath,
       switches,
       notice: options.notice ?? '',
