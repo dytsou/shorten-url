@@ -1,4 +1,5 @@
 import type { JSX } from "hono/jsx/jsx-runtime";
+import { raw } from "hono/utils/html";
 import { flagshipStyles } from "../styles.ts";
 import type { PageInput } from "../types.ts";
 import { StatusBanners } from "./StatusBanners.tsx";
@@ -20,7 +21,7 @@ export function FlagshipPage({
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="robots" content="noindex" />
         <title>Routing switches</title>
-        <style dangerouslySetInnerHTML={{ __html: flagshipStyles }} />
+        <style>{raw(flagshipStyles)}</style>
       </head>
       <body>
         <main>
@@ -35,7 +36,7 @@ export function FlagshipPage({
           </p>
           <StatusBanners notice={notice} error={error} loadError={loadError} />
           {switches.map((row) => (
-            <SwitchCard row={row} page={page} loadError={loadError} />
+            <SwitchCard key={row.kind} row={row} page={page} loadError={loadError} />
           ))}
         </main>
       </body>

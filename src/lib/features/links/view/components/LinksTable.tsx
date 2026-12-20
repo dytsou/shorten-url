@@ -26,7 +26,7 @@ export function LinksTable({
       <tbody>
         {rows.length ? (
           rows.map((row) => (
-            <LinkRow entryKey={row.key} value={row.value} page={page} state={state} />
+            <LinkRow key={row.key} entryKey={row.key} value={row.value} page={page} state={state} />
           ))
         ) : (
           <tr>
