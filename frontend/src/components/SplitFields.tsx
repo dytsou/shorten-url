@@ -31,7 +31,7 @@ export function SplitFields({ shorten }: Readonly<{ shorten: ShortenerController
             placeholder="https://example.com/a"
             value={destination.url}
             onChange={(event) => shorten.updateDestination(index, { url: event.target.value })}
-          />
+          />{" "}
           <label className={String(weightField)} data-weight>
             <input
               aria-label={`Destination ${index + 1} weight (%)`}
@@ -42,9 +42,9 @@ export function SplitFields({ shorten }: Readonly<{ shorten: ShortenerController
               placeholder="%"
               value={destination.weight}
               onChange={(event) => shorten.updateDestination(index, { weight: event.target.value })}
-            />
+            />{" "}
             <span aria-hidden="true">%</span>
-          </label>
+          </label>{" "}
           <label className={String(destinationOn)}>
             <input
               type="checkbox"
@@ -52,9 +52,9 @@ export function SplitFields({ shorten }: Readonly<{ shorten: ShortenerController
               onChange={(event) =>
                 shorten.updateDestination(index, { enabled: event.target.checked })
               }
-            />
+            />{" "}
             <span>On</span>
-          </label>
+          </label>{" "}
           <button
             className={String(buttonQuiet)}
             type="button"
@@ -78,7 +78,7 @@ export function SplitFields({ shorten }: Readonly<{ shorten: ShortenerController
             placeholder="https://example.com/fallback"
             value={shorten.fallback}
             onChange={(event) => shorten.setFallback(event.target.value)}
-          />
+          />{" "}
           <output
             aria-label="Fallback weight (%)"
             title="Set by the other destinations"

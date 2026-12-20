@@ -39,9 +39,8 @@ export function ShortenForm({ shorten, hostLabel }: Readonly<ShortenFormProps>) 
               type="checkbox"
               checked={shorten.advanced}
               onChange={(event) => shorten.setAdvanced(event.target.checked)}
-            />
-            <span data-track aria-hidden="true" />
-            Advanced
+            />{" "}
+            <span data-track aria-hidden="true" /> Advanced
           </label>
         </div>
         {shorten.advanced ? (
@@ -86,7 +85,7 @@ export function ShortenForm({ shorten, hostLabel }: Readonly<ShortenFormProps>) 
             Custom slug <span className={String(labelNote)}>optional</span>
           </label>
           <div className={String(slugInput)}>
-            <span className={String(slugPrefix)}>{hostLabel}/</span>
+            <span className={String(slugPrefix)}>{hostLabel}/</span>{" "}
             <input
               id="custom-slug"
               name="customSlug"

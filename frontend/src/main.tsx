@@ -4,4 +4,8 @@ import { mountStyles } from "./styles/runtime.ts";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing #root element");
-void mountStyles().finally(() => createRoot(root).render(<App />));
+try {
+  await mountStyles();
+} finally {
+  createRoot(root).render(<App />);
+}
