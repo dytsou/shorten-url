@@ -8,7 +8,7 @@ import {
 } from '../../../middleware/auth.ts'
 import { HTML_PAGE_HEADERS, seeOther } from '../../../shared/http.ts'
 import type { WorkerEnv } from '../../../shared/types.ts'
-import { loginPage } from '../view/page.ts'
+import { loginPage } from '../view/page.tsx'
 
 const SAFE_BASE = 'https://shorten-url.invalid'
 
@@ -46,7 +46,10 @@ export async function handleLoginRequest(
     return new Response(
       request.method === 'HEAD'
         ? null
-        : loginPage({ next, failed: url.searchParams.get('error') === '1' }),
+        : await loginPage({
+            next,
+            failed: url.searchParams.get('error') === '1',
+          }),
       { headers: HTML_PAGE_HEADERS },
     )
   }

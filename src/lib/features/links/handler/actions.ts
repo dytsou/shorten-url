@@ -3,7 +3,7 @@ import { seeOther } from '../../../shared/http.ts'
 import type { WorkerEnv } from '../../../shared/types.ts'
 import { wantsJson } from '../../../shared/validate.ts'
 import { MISSING_LINK } from '../service/admin.ts'
-import { listHref } from '../view/page.ts'
+import { listHref } from '../view/page.tsx'
 import { DELETE_GRANT, WRITE_GRANT } from './constants.ts'
 import type { PageContext } from './render.ts'
 

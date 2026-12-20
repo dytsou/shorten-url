@@ -1,6 +1,6 @@
 import { HTML_PAGE_HEADERS } from '../../../shared/http.ts'
 import type { LinkAdmin } from '../service/admin.ts'
-import { pageHtml } from '../view/page.ts'
+import { pageHtml } from '../view/page.tsx'
 
 const LIST_CACHE_CONTROL = 'private, max-age=60'
 
