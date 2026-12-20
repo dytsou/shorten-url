@@ -14,10 +14,6 @@ function pagePath(homePath: string, page: string): string {
   return `${trimTrailingSlashes(String(homePath || '/'))}/${page}`
 }
 
-export function linksPagePath(homePath = '/'): string {
-  return pagePath(homePath, 'links')
-}
-
 export function flagshipPagePath(homePath = '/'): string {
   return pagePath(homePath, 'flagship')
 }

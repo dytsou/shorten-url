@@ -11,7 +11,6 @@ export interface SwitchRow {
 
 export interface PageInput {
   page: string
-  linksPage: string
   homePath: string
   switches: SwitchRow[]
   notice: string
@@ -33,7 +32,6 @@ function stateTextFor(loadError: string, forceFallback: boolean): string {
 
 export function pageHtml({
   page,
-  linksPage,
   homePath,
   switches,
   notice,
@@ -106,9 +104,9 @@ export function pageHtml({
   </head>
   <body>
     <main>
-      <p><a href="${escapeHtml(homePath)}">← Shorten URL</a> · <a href="${escapeHtml(linksPage)}">Short links</a></p>
+      <p><a href="${escapeHtml(homePath)}">← Shorten URL</a> ·</p>
       <h1>Routing switches</h1>
-      <p class="muted">A switch changes routing for one kind of short link at a time. Switched off, every link of that type sends visitors to its fallback. A link you disable on the Short links page still returns 404.</p>
+      <p class="muted">A switch changes routing for one kind of short link at a time. Switched off, every link of that type sends visitors to its fallback.</p>
       ${noticeBanner}
       ${errorBanner}
       ${loadErrorBanner}

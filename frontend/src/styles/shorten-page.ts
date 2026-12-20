@@ -201,6 +201,10 @@ export const destinationRow: ReturnType<typeof css> = css`
     flex: 1 1 220px;
     min-width: 0;
   }
+  & > input[type="text"] {
+    flex: 1 1 150px;
+    min-width: 0;
+  }
   & > input[type="number"] {
     flex: 0 0 96px;
     width: 96px;
@@ -243,4 +247,15 @@ export const destinationOn: ReturnType<typeof css> = css`
 export const addDestinationRow: ReturnType<typeof css> = css`
   display: flex;
   justify-content: flex-start;
+`
+
+export const selectInput: ReturnType<typeof css> = css`
+  width: 100%;
+  min-height: 42px;
+  padding: 0 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--ink);
+  background: #fff;
+  font: inherit;
 `

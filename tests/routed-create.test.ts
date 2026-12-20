@@ -150,6 +150,33 @@ describe('creating routed short links with POST /', () => {
     expect((await worker(visit('/off'), env)).status).toBe(404)
   })
 
+  it('accepts the IP rules and fallback field the shortener form sends', async () => {
+    const { env, worker, headers } = await setup()
+    const created = await worker(
+      create(headers, {
+        mode: 'ip',
+        custom_slug: 'form-vip',
+        rules: [
+          { cidr: '203.0.113.0/24', url: A, enabled: true },
+          { cidr: '198.51.100.0/24', url: B, enabled: false },
+        ],
+        fallback: FALLBACK,
+      }),
+      env,
+    )
+    expect(created.status).toBe(201)
+    const matched = await worker(
+      visit('/form-vip', { 'cf-connecting-ip': '203.0.113.9' }),
+      env,
+    )
+    expect(matched.headers.get('location')).toBe(A)
+    const off = await worker(
+      visit('/form-vip', { 'cf-connecting-ip': '198.51.100.1' }),
+      env,
+    )
+    expect(off.headers.get('location')).toBe(FALLBACK)
+  })
+
   it('creates IP rules that match by address and fall back for everyone else', async () => {
     const { env, worker, headers } = await setup()
     const created = await worker(

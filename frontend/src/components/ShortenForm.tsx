@@ -1,4 +1,4 @@
-import type { ShortenerController } from "../hooks/useShortener.ts";
+import type { AdvancedMode, ShortenerController } from "../hooks/useShortener.ts";
 import { buttonPrimary, buttonWide } from "../styles/button.ts";
 import { joinClasses } from "../styles/classes.ts";
 import {
@@ -8,11 +8,14 @@ import {
   fieldHelp,
   formActions,
   labelNote,
+  selectInput,
   shortenCard,
   slugInput,
   slugPrefix,
+  splitBlock,
 } from "../styles/shorten-page.ts";
 import { statusError } from "../styles/status.ts";
+import { IpRuleFields } from "./IpRuleFields.tsx";
 import { SplitFields } from "./SplitFields.tsx";
 
 export interface ShortenFormProps {
@@ -24,7 +27,25 @@ export function ShortenForm({ shorten, hostLabel }: Readonly<ShortenFormProps>) 
   return (
     <form className={String(shortenCard)} onSubmit={(event) => void shorten.submit(event)}>
       {shorten.advanced ? (
-        <SplitFields shorten={shorten} />
+        <div className={String(splitBlock)}>
+          <div className={String(fieldGroup)}>
+            <label htmlFor="advanced-mode">Type</label>
+            <select
+              id="advanced-mode"
+              className={String(selectInput)}
+              value={shorten.advancedMode}
+              onChange={(event) => shorten.setAdvancedMode(event.target.value as AdvancedMode)}
+            >
+              <option value="ab">A/B split by weight</option>
+              <option value="ip">IP rules with default</option>
+            </select>
+          </div>
+          {shorten.advancedMode === "ip" ? (
+            <IpRuleFields shorten={shorten} />
+          ) : (
+            <SplitFields shorten={shorten} />
+          )}
+        </div>
       ) : (
         <div className={String(fieldGroup)}>
           <label htmlFor="long-url">Destination URL</label>
@@ -50,7 +71,7 @@ export function ShortenForm({ shorten, hostLabel }: Readonly<ShortenFormProps>) 
           <span data-track aria-hidden="true" />
           Advanced
         </label>
-        <p className={String(fieldHelp)}>Split visitors across several destinations by weight.</p>
+        <p className={String(fieldHelp)}>Split visitors by weight or route them by IP address.</p>
       </div>
       <div className={String(formActions)}>
         <div className={String(fieldGroup)}>
