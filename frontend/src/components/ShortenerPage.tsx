@@ -17,16 +17,7 @@ export function ShortenerPage({ config }: Readonly<{ config: FrontendConfig }>) 
         </div>
       </div>
 
-      <ShortenForm
-        longUrl={shorten.longUrl}
-        customSlug={shorten.customSlug}
-        busy={shorten.busy}
-        error={shorten.error}
-        hostLabel={originHost(config.workerOrigin)}
-        onLongUrlChange={shorten.setLongUrl}
-        onCustomSlugChange={shorten.setCustomSlug}
-        onSubmit={(event) => void shorten.submit(event)}
-      />
+      <ShortenForm shorten={shorten} hostLabel={originHost(config.workerOrigin)} />
 
       {shorten.shortUrl && (
         <ResultCard

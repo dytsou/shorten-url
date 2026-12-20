@@ -3,11 +3,9 @@ import { HASH_KEY } from '../../../shared/link/constants.ts'
 import {
   encodeLinkValue,
   encodeRulesValue,
-  encodeSplitValue,
   parseLinkValue,
   singleLink,
   validateIpRules,
-  validateSplit,
 } from '../../../shared/link/index.ts'
 import type { WorkerSettings } from '../../../shared/types.ts'
 import { isValidUrl } from '../../../shared/validate.ts'
@@ -28,9 +26,9 @@ export type EncodeResult = { value: string } | { error: string }
 
 export function blankDraft(): Draft {
   return {
-    mode: 'ab',
+    mode: 'single',
     key: '',
-    variants: [{ url: '', weight: '50', enabled: true }],
+    variants: [{ url: '', weight: '100', enabled: true }],
     rules: [{ cidr: '', url: '', enabled: true }],
     fallback: '',
   }
@@ -103,18 +101,14 @@ export function formKey(form: FormData): string {
 }
 
 export function encodeDraft(draft: Draft, enabled: boolean): EncodeResult {
+  if (draft.mode === 'ab') {
+    return { error: 'A/B links are created on the Shorten URL page.' }
+  }
   if (draft.mode === 'single') {
     const url = draft.variants[0]?.url ?? ''
     if (!url) return { error: 'Add a destination URL.' }
     if (!isValidUrl(url)) return { error: `Invalid destination URL: ${url}` }
     return { value: encodeLinkValue(singleLink(url, enabled)) }
-  }
-  if (draft.mode === 'ab') {
-    const checked = validateSplit(draft.variants, draft.fallback)
-    if (!checked.ok) return { error: checked.errors.join(' ') }
-    return {
-      value: encodeSplitValue(checked.variants, enabled, checked.fallback),
-    }
   }
   const checked = validateIpRules(draft.rules, draft.fallback)
   if (!checked.ok) return { error: checked.errors.join(' ') }
