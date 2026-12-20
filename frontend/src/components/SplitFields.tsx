@@ -8,6 +8,7 @@ import {
   fieldGroup,
   fieldHelp,
   sectionLabel,
+  weightField,
 } from "../styles/shorten-page.ts";
 
 export function SplitFields({ shorten }: Readonly<{ shorten: ShortenerController }>) {
@@ -31,16 +32,19 @@ export function SplitFields({ shorten }: Readonly<{ shorten: ShortenerController
             value={destination.url}
             onChange={(event) => shorten.updateDestination(index, { url: event.target.value })}
           />
-          <input
-            aria-label={`Destination ${index + 1} weight (%)`}
-            type="number"
-            min="1"
-            max={MAX_WEIGHT}
-            inputMode="numeric"
-            placeholder="%"
-            value={destination.weight}
-            onChange={(event) => shorten.updateDestination(index, { weight: event.target.value })}
-          />
+          <label className={String(weightField)} data-weight>
+            <input
+              aria-label={`Destination ${index + 1} weight (%)`}
+              type="number"
+              min="1"
+              max={MAX_WEIGHT}
+              inputMode="numeric"
+              placeholder="%"
+              value={destination.weight}
+              onChange={(event) => shorten.updateDestination(index, { weight: event.target.value })}
+            />
+            <span aria-hidden="true">%</span>
+          </label>
           <label className={String(destinationOn)}>
             <input
               type="checkbox"
