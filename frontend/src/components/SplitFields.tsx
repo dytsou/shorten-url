@@ -16,7 +16,7 @@ export function SplitFields({ shorten }: Readonly<{ shorten: ShortenerController
   return (
     <>
       <div className={String(fieldGroup)}>
-        <span className={String(sectionLabel)}>Destinations</span>
+        <span className={String(sectionLabel)}>Targets</span>
         <p className={String(fieldHelp)}>
           Weights are percentages of visitors. The fallback takes whatever the enabled destinations
           do not. Turning a destination off gives its share to the fallback.
