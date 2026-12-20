@@ -23,9 +23,7 @@ export async function addRow(
   const denied = await rejectUnauthorized(request, env, READ_GRANT)
   if (denied) return denied
   const draft = readDraft(form)
-  if (String(form.get('add')) === 'rule')
-    draft.rules.push({ cidr: '', url: '', enabled: true })
-  else draft.variants.push({ url: '', weight: '', enabled: true })
+  draft.rules.push({ cidr: '', url: '', enabled: true })
   return renderPage(ctx, { draft, editing: isUpdateIntent(form) })
 }
 

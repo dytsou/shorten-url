@@ -1,7 +1,9 @@
-import type { FormEvent } from "react";
+import type { ShortenerController } from "../hooks/useShortener.ts";
 import { buttonPrimary, buttonWide } from "../styles/button.ts";
 import { joinClasses } from "../styles/classes.ts";
 import {
+  advancedRow,
+  advancedToggle,
   fieldGroup,
   fieldHelp,
   formActions,
@@ -11,42 +13,44 @@ import {
   slugPrefix,
 } from "../styles/shorten-page.ts";
 import { statusError } from "../styles/status.ts";
+import { SplitFields } from "./SplitFields.tsx";
 
 export interface ShortenFormProps {
-  longUrl: string;
-  customSlug: string;
-  busy: boolean;
-  error: string;
+  shorten: ShortenerController;
   hostLabel: string;
-  onLongUrlChange(value: string): void;
-  onCustomSlugChange(value: string): void;
-  onSubmit(event: FormEvent<HTMLFormElement>): void;
 }
 
-export function ShortenForm({
-  longUrl,
-  customSlug,
-  busy,
-  error,
-  hostLabel,
-  onLongUrlChange,
-  onCustomSlugChange,
-  onSubmit,
-}: Readonly<ShortenFormProps>) {
+export function ShortenForm({ shorten, hostLabel }: Readonly<ShortenFormProps>) {
   return (
-    <form className={String(shortenCard)} onSubmit={onSubmit}>
-      <div className={String(fieldGroup)}>
-        <label htmlFor="long-url">Destination URL</label>
-        <input
-          id="long-url"
-          name="url"
-          type="url"
-          value={longUrl}
-          onChange={(event) => onLongUrlChange(event.target.value)}
-          placeholder="https://example.com/a/very/long/path"
-          autoComplete="url"
-          required
-        />
+    <form className={String(shortenCard)} onSubmit={(event) => void shorten.submit(event)}>
+      {shorten.advanced ? (
+        <SplitFields shorten={shorten} />
+      ) : (
+        <div className={String(fieldGroup)}>
+          <label htmlFor="long-url">Destination URL</label>
+          <input
+            id="long-url"
+            name="url"
+            type="url"
+            value={shorten.longUrl}
+            onChange={(event) => shorten.setLongUrl(event.target.value)}
+            placeholder="https://example.com/a/very/long/path"
+            autoComplete="url"
+            required
+          />
+        </div>
+      )}
+      <div className={String(advancedRow)}>
+        <label className={String(advancedToggle)}>
+          <input
+            type="checkbox"
+            checked={shorten.advanced}
+            onChange={(event) => shorten.setAdvanced(event.target.checked)}
+          />
+          <span data-track aria-hidden="true" />
+          Advanced
+        </label>
+        <p className={String(fieldHelp)}>Split visitors across several destinations by weight.</p>
       </div>
       <div className={String(formActions)}>
         <div className={String(fieldGroup)}>
@@ -59,8 +63,8 @@ export function ShortenForm({
               id="custom-slug"
               name="customSlug"
               type="text"
-              value={customSlug}
-              onChange={(event) => onCustomSlugChange(event.target.value)}
+              value={shorten.customSlug}
+              onChange={(event) => shorten.setCustomSlug(event.target.value)}
               placeholder="campaign-name"
               maxLength={50}
               autoComplete="off"
@@ -68,13 +72,17 @@ export function ShortenForm({
           </div>
           <p className={String(fieldHelp)}>Leave blank to generate a short key automatically.</p>
         </div>
-        <button className={joinClasses(buttonPrimary, buttonWide)} type="submit" disabled={busy}>
-          {busy ? "Creating link…" : "Shorten URL"}
+        <button
+          className={joinClasses(buttonPrimary, buttonWide)}
+          type="submit"
+          disabled={shorten.busy}
+        >
+          {shorten.busy ? "Creating link…" : "Shorten URL"}
         </button>
       </div>
-      {error && (
+      {shorten.error && (
         <p className={String(statusError)} role="alert">
-          {error}
+          {shorten.error}
         </p>
       )}
     </form>

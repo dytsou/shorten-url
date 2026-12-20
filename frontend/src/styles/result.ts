@@ -13,6 +13,10 @@ export const resultCard: ReturnType<typeof css> = css`
   color: var(--ink);
   background: var(--surface);
   box-shadow: none;
+  @media (max-width: 620px) {
+    align-items: flex-start;
+    flex-direction: column;
+  }
 `
 
 export const eyebrow: ReturnType<typeof css> = css`
@@ -34,10 +38,19 @@ export const resultUrl: ReturnType<typeof css> = css`
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
+  @media (max-width: 620px) {
+    max-width: calc(100vw - 64px);
+  }
 `
 
 export const resultActions: ReturnType<typeof css> = css`
   display: flex;
   flex-shrink: 0;
   gap: 0.45rem;
+  @media (max-width: 620px) {
+    width: 100%;
+    & > * {
+      flex: 1;
+    }
+  }
 `

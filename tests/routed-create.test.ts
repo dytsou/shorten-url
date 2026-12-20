@@ -59,6 +59,25 @@ describe('creating routed short links with POST /', () => {
     expect([A, B]).toContain(visited.headers.get('location'))
   })
 
+  it('accepts the string weights and turned-off rows the shortener form sends', async () => {
+    const { env, worker, headers } = await setup()
+    const created = await worker(
+      create(headers, {
+        mode: 'ab',
+        custom_slug: 'form-split',
+        variants: [
+          { url: A, weight: '60', enabled: true },
+          { url: B, weight: '20', enabled: false },
+        ],
+        fallback: FALLBACK,
+      }),
+      env,
+    )
+    expect(created.status).toBe(201)
+    const visited = await worker(visit('/form-split'), env)
+    expect([A, FALLBACK]).toContain(visited.headers.get('location'))
+  })
+
   it('sends the share the destinations leave unused to the fallback', async () => {
     const { env, worker, headers } = await setup()
     await worker(

@@ -3,12 +3,7 @@ import { html } from 'hono/html'
 import { HtmlEscapedCallbackPhase, resolveCallback } from 'hono/utils/html'
 import type { Draft } from '../domain/draft.ts'
 import { linkFormSection } from './form-section.ts'
-import {
-  linkTableRows,
-  remainingWeight,
-  ruleRows,
-  variantRows,
-} from './rows.ts'
+import { linkTableRows, ruleRows, variantRows } from './rows.ts'
 import { fallbackScript } from './script.ts'
 import { pageStyles } from './styles/page.ts'
 import { errorBox, muted, noticeBox } from './styles/status.ts'
@@ -40,7 +35,6 @@ export async function pageHtml({
     editing,
     variantRowItems: variantRows(draft),
     ruleRowItems: ruleRows(draft),
-    remaining: remainingWeight(draft),
   })
   const tableRows = linkTableRows(rows, page)
   const noticeBanner = notice

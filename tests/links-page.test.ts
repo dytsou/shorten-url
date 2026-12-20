@@ -92,6 +92,7 @@ describe('short-link management page', () => {
     expect(html).toContain('/promo')
     expect(html).toContain('/campaign')
     expect(html).toContain('A/B split')
+    expect(html).not.toContain('value="ab"')
     expect(html).not.toContain('a'.repeat(128))
   })
 
@@ -111,9 +112,9 @@ describe('short-link management page', () => {
     expect(await links(env).get('promo')).toBe(A)
   })
 
-  it('creates an A/B split with weights', async () => {
+  it('refuses to create an A/B split from the management page', async () => {
     const { env, cookie } = await session()
-    await run(
+    const response = await run(
       save(cookie, {
         intent: 'create',
         key: 'campaign',
@@ -125,53 +126,11 @@ describe('short-link management page', () => {
       }),
       env,
     )
-    expect(JSON.parse((await links(env).get('campaign')) as string)).toEqual({
-      kind: 'split',
-      variants: [{ url: A, weight: 70, enabled: true }],
-      fallback: B,
-      enabled: true,
-    })
-  })
-
-  it('turns off a destination from the form', async () => {
-    const { env, cookie } = await session()
-    await run(
-      save(cookie, {
-        intent: 'create',
-        key: 'paused-b',
-        mode: 'ab',
-        url: [A, B],
-        weight: ['50', '30'],
-        variant_on: '0',
-        fallback: 'https://c.example/',
-      }),
-      env,
-    )
-    expect(
-      JSON.parse((await links(env).get('paused-b')) as string).variants,
-    ).toEqual([
-      { url: A, weight: 50, enabled: true },
-      { url: B, weight: 30, enabled: false },
-    ])
-  })
-
-  it('requires a fallback while weight is left over', async () => {
-    const { env, cookie } = await session()
-    const response = await run(
-      save(cookie, {
-        intent: 'create',
-        key: 'no-fallback',
-        mode: 'ab',
-        url: A,
-        weight: '50',
-      }),
-      env,
-    )
     expect(response.status).toBe(400)
     expect(await response.text()).toContain(
-      'A/B links need a fallback destination',
+      'A/B links are created on the Shorten URL page.',
     )
-    expect(await links(env).get('no-fallback')).toBeNull()
+    expect(await links(env).get('campaign')).toBeNull()
   })
 
   it('creates IP rules with a default', async () => {
@@ -221,25 +180,27 @@ describe('short-link management page', () => {
       save(cookie, {
         intent: 'create',
         key: 'bad',
-        mode: 'ab',
-        url: A,
-        weight: '0',
+        mode: 'rules',
+        cidr: 'not-an-ip',
+        rule_url: A,
+        rule_on: '0',
+        ip_fallback: A,
       }),
       env,
     )
     expect(response.status).toBe(400)
-    expect(await response.text()).toContain('Weights must be whole numbers')
+    expect(await response.text()).toContain('Invalid IP address or range')
     expect(await links(env).get('bad')).toBeNull()
   })
 
-  it('changes a single link to a split and releases its reverse index', async () => {
+  it('refuses to turn a single link into a split and keeps its reverse index', async () => {
     const { env, cookie } = await session()
     const hash = sha512Hex(A)
     env.LINKS = createLinksKv({
       promo: A,
       [hash]: 'promo',
     }) as unknown as KVNamespace
-    await run(
+    const response = await run(
       save(cookie, {
         intent: 'update',
         key: 'promo',
@@ -251,10 +212,31 @@ describe('short-link management page', () => {
       }),
       env,
     )
-    expect(JSON.parse((await links(env).get('promo')) as string).kind).toBe(
-      'split',
-    )
-    expect(await links(env).get(hash)).toBeNull()
+    expect(response.status).toBe(400)
+    expect(await links(env).get('promo')).toBe(A)
+    expect(await links(env).get(hash)).toBe('promo')
+  })
+
+  it('does not open an existing A/B split in the editor', async () => {
+    const { env, cookie } = await session()
+    env.LINKS = createLinksKv({
+      campaign: encodeSplitValue(
+        [{ url: A, weight: 50, enabled: true }],
+        true,
+        B,
+      ),
+    }) as unknown as KVNamespace
+    const html = await (
+      await run(
+        new Request(`${ORIGIN}/shorten/links?edit=campaign`, {
+          headers: { cookie },
+        }),
+        env,
+      )
+    ).text()
+    expect(html).toContain('A/B links cannot be edited here.')
+    expect(html).not.toContain('Edit /campaign')
+    expect(html).not.toContain('edit=campaign')
   })
 
   it('deletes a link', async () => {
@@ -310,17 +292,15 @@ describe('enable and disable on the management page', () => {
 })
 
 describe('adding rows on the management page', () => {
-  it('re-renders with one more blank destination row and saves nothing', async () => {
+  it('re-renders with one more blank IP rule and saves nothing', async () => {
     const { env, cookie } = await session()
     env.LINKS = createLinksKv() as unknown as KVNamespace
     const body = new URLSearchParams()
     body.set('intent', 'create')
-    body.set('mode', 'ab')
-    body.append('url', A)
-    body.append('url', B)
-    body.append('weight', '50')
-    body.append('weight', '50')
-    body.set('add', 'variant')
+    body.set('mode', 'rules')
+    body.append('cidr', '203.0.113.0/24')
+    body.append('rule_url', A)
+    body.set('add', 'rule')
     const response = await run(
       new Request(`${ORIGIN}/shorten/links/row`, {
         method: 'POST',
@@ -335,7 +315,7 @@ describe('adding rows on the management page', () => {
     )
     const html = await response.text()
     expect(response.status).toBe(200)
-    expect(html.match(/name="url"/g)).toHaveLength(3)
+    expect(html.match(/name="cidr"/g)).toHaveLength(2)
     expect(await links(env).list()).toMatchObject({ keys: [] })
   })
 })

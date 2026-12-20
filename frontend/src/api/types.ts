@@ -5,9 +5,21 @@ export interface FrontendConfig {
   shortenApiPath: string
 }
 
+export interface SplitDestinationInput {
+  url: string
+  weight: string
+  enabled: boolean
+}
+
+export interface SplitInput {
+  destinations: SplitDestinationInput[]
+  fallback: string
+}
+
 export interface ShortenInput {
   url: string
   customSlug?: string | null
+  split?: SplitInput | null
 }
 
 export interface MetaElementLike {

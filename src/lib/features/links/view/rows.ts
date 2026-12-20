@@ -1,8 +1,8 @@
 import { html } from 'hono/html'
-import { MAX_WEIGHT } from '../../../shared/link/index.ts'
-import type { Draft, RuleDraft, VariantDraft } from '../domain/draft.ts'
+import { parseLinkValue } from '../../../shared/link/index.ts'
+import type { Draft, RuleDraft } from '../domain/draft.ts'
 import { describeLink } from './describe.ts'
-import { columns, grow, weightCol } from './styles/form.ts'
+import { columns, grow } from './styles/form.ts'
 import {
   actions,
   danger,
@@ -13,56 +13,21 @@ import {
 import { switchToggle } from './styles/switch.ts'
 import type { Html } from './styles/types.ts'
 
-export function variantLocked(variant: VariantDraft, draft: Draft): string {
-  return !variant.enabled && draft.mode === 'ab' ? 'readonly' : ''
-}
-
 export function ruleLocked(rule: RuleDraft, draft: Draft): string {
   return !rule.enabled && draft.mode === 'rules' ? 'readonly' : ''
 }
 
-export function remainingWeight(draft: Draft): number {
-  return (
-    MAX_WEIGHT -
-    draft.variants
-      .filter((variant) => variant.enabled)
-      .reduce((sum, variant) => sum + (Number(variant.weight) || 0), 0)
-  )
-}
-
 export function variantRows(draft: Draft): Html[] {
   return draft.variants.map(
-    (variant, index) =>
-      html`<div class="${columns}" data-variant data-modes="${index === 0 ? 'single ab' : 'ab'}">
+    (variant) =>
+      html`<div class="${columns}" data-variant>
         <input
           class="${grow}"
           name="url"
           type="url"
           placeholder="https://example.com/a"
           value="${variant.url}"
-          ${variantLocked(variant, draft)}
         />
-        <input
-          class="${weightCol}"
-          name="weight"
-          data-modes="ab"
-          type="number"
-          min="1"
-          max="${MAX_WEIGHT}"
-          placeholder="%"
-          value="${variant.weight}"
-          ${variantLocked(variant, draft)}
-        />
-        <span class="${switchToggle}" data-modes="ab">
-          <input
-            type="checkbox"
-            name="variant_on"
-            value="${index}"
-            aria-label="Destination ${index + 1} on"
-            ${variant.enabled ? 'checked' : ''}
-          />
-          <span></span>
-        </span>
       </div>`,
   )
 }
@@ -106,6 +71,7 @@ export function linkTableRows(
 ): Html[] {
   return rows.map(({ key, value }) => {
     const described = describeLink(value)
+    const editable = parseLinkValue(value).type !== 'split'
     return html`<tr>
       <td><a href="/${key}">/${key}</a></td>
       <td>
@@ -115,7 +81,7 @@ export function linkTableRows(
       </td>
       <td>${described.details}</td>
       <td class="${actions}">
-        <a href="${page}?edit=${encodeURIComponent(key)}">Edit</a>
+        ${editable ? html`<a href="${page}?edit=${encodeURIComponent(key)}">Edit</a>` : ''}
         <form method="post" action="${page}/toggle">
           <input type="hidden" name="key" value="${key}" />
           <button type="submit" class="${secondary}">

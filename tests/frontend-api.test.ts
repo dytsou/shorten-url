@@ -118,6 +118,40 @@ describe('frontend API calls', () => {
       custom_slug: 'launch',
     })
   })
+
+  it('posts an A/B split with trimmed destinations, weights, and fallback', async () => {
+    const config = {
+      workerOrigin: 'https://worker.example',
+      shortenApiPath: '/',
+    }
+    const calls: Array<{ options: { body: string } }> = []
+    await shortenUrl(
+      {
+        url: '',
+        split: {
+          destinations: [
+            { url: ' https://a.example/ ', weight: ' 60 ', enabled: true },
+            { url: 'https://b.example/', weight: '20', enabled: false },
+          ],
+          fallback: ' https://c.example/ ',
+        },
+      },
+      config,
+      async (_url, options) => {
+        calls.push({ options: options as never })
+        return response({ short_url: 'https://worker.example/abc' }, 201)
+      },
+    )
+
+    expect(JSON.parse(calls[0]?.options.body ?? '{}')).toEqual({
+      mode: 'ab',
+      variants: [
+        { url: 'https://a.example/', weight: '60', enabled: true },
+        { url: 'https://b.example/', weight: '20', enabled: false },
+      ],
+      fallback: 'https://c.example/',
+    })
+  })
 })
 
 describe('Flagship page link', () => {

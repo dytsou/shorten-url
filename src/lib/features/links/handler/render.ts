@@ -18,6 +18,9 @@ export interface RenderOptions {
   error?: string
 }
 
+const SPLIT_EDIT_MESSAGE =
+  'A/B links cannot be edited here. Disable or delete it instead.'
+
 export async function renderPage(
   ctx: PageContext,
   options: RenderOptions = {},
@@ -27,11 +30,17 @@ export async function renderPage(
   const listing = await admin.listLinks(options.cursor ?? '')
   let draft = options.draft ?? blankDraft()
   let editing = Boolean(options.editing)
+  let error = options.error ?? ''
   if (!options.draft && options.editKey) {
     const current = await admin.find(options.editKey)
     if (current !== null) {
-      draft = draftFromLink(options.editKey, current)
-      editing = true
+      const loaded = draftFromLink(options.editKey, current)
+      if (loaded.mode === 'ab') {
+        error = SPLIT_EDIT_MESSAGE
+      } else {
+        draft = loaded
+        editing = true
+      }
     }
   }
   return new Response(
@@ -43,7 +52,7 @@ export async function renderPage(
       rows: listing.rows,
       nextCursor: listing.nextCursor,
       notice: options.notice ?? '',
-      error: options.error ?? '',
+      error,
     }),
     { status, headers: HTML_PAGE_HEADERS },
   )

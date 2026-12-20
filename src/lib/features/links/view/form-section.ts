@@ -1,17 +1,7 @@
 import { html } from 'hono/html'
 import type { Draft } from '../domain/draft.ts'
-import {
-  card,
-  columnHead,
-  columns,
-  grow,
-  linkForm,
-  readonlyWeight,
-  switchHead,
-  weightCol,
-} from './styles/form.ts'
+import { card, columnHead, grow, linkForm, switchHead } from './styles/form.ts'
 import { buttons, muted, secondary } from './styles/status.ts'
-import { switchToggle } from './styles/switch.ts'
 import type { Html } from './styles/types.ts'
 
 export interface FormSectionInput {
@@ -20,7 +10,6 @@ export interface FormSectionInput {
   editing: boolean
   variantRowItems: Html[]
   ruleRowItems: Html[]
-  remaining: number
 }
 
 export function linkFormSection({
@@ -29,7 +18,6 @@ export function linkFormSection({
   editing,
   variantRowItems,
   ruleRowItems,
-  remaining,
 }: FormSectionInput): Html {
   const heading = editing ? `Edit /${draft.key}` : 'New short link'
   return html`<section class="${card}">
@@ -55,57 +43,18 @@ export function linkFormSection({
         <option value="single" ${draft.mode === 'single' ? 'selected' : ''}>
           Single destination
         </option>
-        <option value="ab" ${draft.mode === 'ab' ? 'selected' : ''}>A/B split by weight</option>
         <option value="rules" ${draft.mode === 'rules' ? 'selected' : ''}>IP rules with default</option>
       </select>
 
-      <section data-modes="single ab">
-        <h2 data-modes="single">Destination</h2>
-        <h2 data-modes="ab">Destinations</h2>
-        <p class="${muted}" data-modes="single">Disabling this link makes it return 404.</p>
-        <p class="${muted}" data-modes="ab">
-          Weights are percentages of visitors. The fallback takes whatever the enabled
-          destinations do not. Turning a destination off gives its share to the fallback.
-          Switching the A/B test off on the Routing switches page sends every A/B link to its
-          fallback. Disabling the whole link returns 404.
+      <section data-modes="single">
+        <h2>Destination</h2>
+        <p class="${muted}">
+          Disabling this link makes it return 404. A/B splits are created on the Shorten URL page.
         </p>
         <div class="${columnHead}">
           <span class="${grow}">Destination URL</span>
-          <span class="${weightCol}" data-modes="ab">Weight (%)</span>
-          <span class="${switchHead}" data-modes="ab"></span>
         </div>
         ${variantRowItems}
-        <div class="${buttons}" data-modes="ab">
-          <button
-            type="submit"
-            class="${secondary}"
-            formaction="${page}/row"
-            name="add"
-            value="variant"
-          >
-            + Add destination
-          </button>
-        </div>
-        <div data-modes="ab">
-          <label for="fallback">Fallback</label>
-          <div class="${columns}">
-            <input
-              id="fallback"
-              class="${grow}"
-              name="fallback"
-              type="url"
-              placeholder="https://example.com/fallback"
-              value="${draft.fallback}"
-            />
-            <span class="${readonlyWeight}" title="Set by the other destinations; not editable"
-              ><output id="fallback-weight">${remaining}</output>%</span
-            >
-            <span class="${switchToggle}" title="The fallback is always on">
-              <input type="checkbox" checked disabled aria-label="Fallback always on" />
-              <span></span>
-            </span>
-          </div>
-        </div>
       </section>
 
       <section data-modes="rules">

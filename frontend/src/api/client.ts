@@ -89,12 +89,26 @@ export async function requestJson(
   return responseBody
 }
 
-function shortenPayload(
-  url: string,
-  customSlug?: string | null,
-): { url: string; custom_slug?: string } {
+function shortenPayload({
+  url,
+  customSlug,
+  split,
+}: ShortenInput): Record<string, unknown> {
   const slug = customSlug?.trim()
-  return slug ? { url: url.trim(), custom_slug: slug } : { url: url.trim() }
+  const slugField = slug ? { custom_slug: slug } : {}
+  if (split) {
+    return {
+      mode: 'ab',
+      variants: split.destinations.map((destination) => ({
+        url: destination.url.trim(),
+        weight: destination.weight.trim(),
+        enabled: destination.enabled,
+      })),
+      fallback: split.fallback.trim(),
+      ...slugField,
+    }
+  }
+  return { url: url.trim(), ...slugField }
 }
 
 function shortUrlFrom(result: { short_url?: unknown } | null): string {
@@ -109,14 +123,14 @@ function shortUrlFrom(result: { short_url?: unknown } | null): string {
 }
 
 export async function shortenUrl(
-  { url, customSlug }: ShortenInput,
+  input: ShortenInput,
   config: Pick<FrontendConfig, 'workerOrigin' | 'shortenApiPath'>,
   fetchImpl: FetchLike = globalThis.fetch as unknown as FetchLike,
 ): Promise<string> {
   const result = (await requestJson(workerUrl(config.shortenApiPath, config), {
     fetchImpl,
     method: 'POST',
-    body: shortenPayload(url, customSlug),
+    body: shortenPayload(input),
   })) as { short_url?: unknown } | null
   return shortUrlFrom(result)
 }

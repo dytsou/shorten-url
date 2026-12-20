@@ -121,3 +121,126 @@ export const slugPrefix: ReturnType<typeof css> = css`
   font-weight: 400;
   overflow-wrap: anywhere;
 `
+
+export const advancedRow: ReturnType<typeof css> = css`
+  display: grid;
+  gap: 0.4rem;
+`
+
+export const advancedToggle: ReturnType<typeof css> = css`
+  position: relative;
+  display: inline-flex;
+  gap: 0.7rem;
+  align-items: center;
+  justify-self: start;
+  color: var(--ink);
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  & input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+  }
+  & > [data-track] {
+    position: relative;
+    flex: 0 0 40px;
+    width: 40px;
+    height: 22px;
+    border-radius: 999px;
+    background: #c9d1cc;
+    transition: background 180ms ease;
+  }
+  & > [data-track]::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform 180ms ease;
+  }
+  & input:checked + [data-track] {
+    background: var(--atlas-red);
+  }
+  & input:checked + [data-track]::after {
+    transform: translateX(18px);
+  }
+  & input:focus-visible + [data-track] {
+    outline: 2px solid rgba(19, 132, 95, 0.55);
+    outline-offset: 2px;
+  }
+`
+
+export const sectionLabel: ReturnType<typeof css> = css`
+  color: var(--ink);
+  font-size: 0.86rem;
+  font-weight: 600;
+`
+
+export const splitBlock: ReturnType<typeof css> = css`
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  min-width: 0;
+`
+
+export const destinationRow: ReturnType<typeof css> = css`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  & > input[type="url"] {
+    flex: 1 1 220px;
+    min-width: 0;
+  }
+  & > input[type="number"] {
+    flex: 0 0 96px;
+    width: 96px;
+    text-align: right;
+  }
+  & > output {
+    flex: 0 0 96px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-height: 42px;
+    padding: 0 0.9rem;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    color: var(--muted);
+    background: #f7f9f8;
+    font-size: 0.9rem;
+  }
+`
+
+export const destinationOn: ReturnType<typeof css> = css`
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+  color: var(--ink-soft);
+  font-size: 0.86rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  & input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    accent-color: var(--atlas-red);
+  }
+`
+
+export const addDestinationRow: ReturnType<typeof css> = css`
+  display: flex;
+  justify-content: flex-start;
+`
