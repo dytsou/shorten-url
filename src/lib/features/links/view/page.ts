@@ -11,9 +11,13 @@ import type { Html } from './styles/types.ts'
 const toggleScript: Html = html`<script>
   (() => {
     const say = document.getElementById("toggle-status");
+    const body = document.querySelector("tbody");
     document.addEventListener("submit", async (event) => {
       const form = event.target;
-      if (!(form instanceof HTMLFormElement) || !form.hasAttribute("data-toggle")) return;
+      if (!(form instanceof HTMLFormElement)) return;
+      const isToggle = form.hasAttribute("data-toggle");
+      const isDelete = form.hasAttribute("data-delete");
+      if (!isToggle && !isDelete) return;
       event.preventDefault();
       const button = form.querySelector("button");
       const row = form.closest("tr");
@@ -29,6 +33,14 @@ const toggleScript: Html = html`<script>
         const data = await response.json().catch(() => null);
         if (!response.ok || !data) {
           throw new Error((data && data.error) || "The link could not be changed.");
+        }
+        if (isDelete) {
+          row.remove();
+          say.textContent = "Deleted /" + data.key + ".";
+          if (!body.querySelector("tr")) {
+            body.insertAdjacentHTML("beforeend", '<tr><td colspan="3">No links left on this page.</td></tr>');
+          }
+          return;
         }
         row.dataset.enabled = data.enabled ? "true" : "false";
         const status = row.querySelector("[data-status]");
@@ -84,7 +96,7 @@ export async function pageHtml({
   notice,
   error,
 }: PageInput): Promise<string> {
-  const tableRows = linkTableRows(rows, page)
+  const tableRows = linkTableRows(rows, page, { q, cursor, back })
   const noticeBanner = notice
     ? html`<p class="${noticeBox}" role="status">${notice}</p>`
     : ''

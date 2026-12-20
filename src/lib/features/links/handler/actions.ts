@@ -3,19 +3,30 @@ import { seeOther } from '../../../shared/http.ts'
 import type { WorkerEnv } from '../../../shared/types.ts'
 import { wantsJson } from '../../../shared/validate.ts'
 import { MISSING_LINK } from '../service/admin.ts'
+import { listHref } from '../view/page.ts'
 import { DELETE_GRANT, WRITE_GRANT } from './constants.ts'
 import type { PageContext } from './render.ts'
 
-function queryRedirect(
-  page: string,
-  param: 'notice' | 'error',
-  text: string,
-): Response {
-  return seeOther(`${page}?${param}=${encodeURIComponent(text)}`)
-}
+const NO_STORE = { 'cache-control': 'no-store' }
 
 function formKey(form: FormData): string {
   return String(form.get('key') ?? '')
+}
+
+// A plain form post returns to the same listing: same search, same page trail.
+function backToList(
+  ctx: PageContext,
+  form: FormData,
+  param: 'notice' | 'error',
+  text: string,
+): Response {
+  const href = listHref(ctx.page, {
+    q: String(form.get('q') ?? ''),
+    cursor: String(form.get('cursor') ?? ''),
+    back: form.getAll('back').map(String),
+  })
+  const separator = href.includes('?') ? '&' : '?'
+  return seeOther(`${href}${separator}${param}=${encodeURIComponent(text)}`)
 }
 
 export async function deleteLink(
@@ -27,10 +38,17 @@ export async function deleteLink(
   const denied = await rejectUnauthorized(request, env, DELETE_GRANT)
   if (denied) return denied
   const key = formKey(form)
-  if (!(await ctx.admin.remove(key))) {
-    return queryRedirect(ctx.page, 'error', MISSING_LINK)
+  const removed = await ctx.admin.remove(key)
+  if (wantsJson(request)) {
+    return removed
+      ? Response.json({ key }, { headers: NO_STORE })
+      : Response.json(
+          { error: MISSING_LINK },
+          { status: 404, headers: NO_STORE },
+        )
   }
-  return queryRedirect(ctx.page, 'notice', `Deleted /${key}.`)
+  if (!removed) return backToList(ctx, form, 'error', MISSING_LINK)
+  return backToList(ctx, form, 'notice', `Deleted /${key}.`)
 }
 
 export async function toggleLink(
@@ -44,18 +62,14 @@ export async function toggleLink(
   const key = formKey(form)
   const result = await ctx.admin.toggle(key)
   if (wantsJson(request)) {
-    if (!result) {
-      return Response.json(
-        { error: MISSING_LINK },
-        { status: 404, headers: { 'cache-control': 'no-store' } },
-      )
-    }
-    return Response.json(
-      { key, enabled: result.enabled },
-      { headers: { 'cache-control': 'no-store' } },
-    )
+    return result
+      ? Response.json({ key, enabled: result.enabled }, { headers: NO_STORE })
+      : Response.json(
+          { error: MISSING_LINK },
+          { status: 404, headers: NO_STORE },
+        )
   }
-  if (!result) return queryRedirect(ctx.page, 'error', MISSING_LINK)
+  if (!result) return backToList(ctx, form, 'error', MISSING_LINK)
   const state = result.enabled ? 'Enabled' : 'Disabled'
-  return queryRedirect(ctx.page, 'notice', `${state} /${key}.`)
+  return backToList(ctx, form, 'notice', `${state} /${key}.`)
 }
