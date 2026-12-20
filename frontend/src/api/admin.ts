@@ -21,9 +21,13 @@ export class AdminApiError extends Error {
   }
 }
 
+// The routes a page serves under its path. No other path segment can be
+// requested through the client.
+export type PageAction = 'api' | 'toggle' | 'delete' | 'switch'
+
 // The URL of one action under a page path, on this origin. The query is parsed
 // and written back, so the request cannot leave the page's own path or origin.
-export function pageUrl(page: string, action: string, query = ''): string {
+export function pageUrl(page: string, action: PageAction, query = ''): string {
   const origin = window.location.origin
   const url = new URL(`${page}/${action}`, origin)
   if (url.origin !== origin || !url.pathname.startsWith(`${page}/`)) {
