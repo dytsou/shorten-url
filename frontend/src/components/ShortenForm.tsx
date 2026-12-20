@@ -1,5 +1,5 @@
 import type { AdvancedMode, ShortenerController } from "../hooks/useShortener.ts";
-import { fallbackWeight, MAX_WEIGHT } from "../lib/split.ts";
+import { enabledWeightTotal, isOverweight } from "../lib/split.ts";
 import { buttonPrimary, buttonWide } from "../styles/button.ts";
 import { joinClasses } from "../styles/classes.ts";
 import {
@@ -25,8 +25,9 @@ export interface ShortenFormProps {
 }
 
 export function ShortenForm({ shorten, hostLabel }: Readonly<ShortenFormProps>) {
-  const weightUsed = MAX_WEIGHT - fallbackWeight(shorten.destinations);
-  const overweight = shorten.advanced && shorten.advancedMode === "ab" && weightUsed > MAX_WEIGHT;
+  const weightUsed = enabledWeightTotal(shorten.destinations);
+  const overweight =
+    shorten.advanced && shorten.advancedMode === "ab" && isOverweight(shorten.destinations);
 
   return (
     <form className={String(shortenCard)} onSubmit={(event) => void shorten.submit(event)}>
