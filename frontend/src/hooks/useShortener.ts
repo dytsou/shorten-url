@@ -139,6 +139,8 @@ export function useShortener(config: FrontendConfig): ShortenerController {
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
     if (busy) return
+    if (advanced && advancedMode === 'ab' && fallbackWeight(destinations) < 0)
+      return
     if (!advanced) {
       const destination = destinationInput.safeParse(longUrl)
       if (!destination.success) {
