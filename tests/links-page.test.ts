@@ -413,27 +413,6 @@ describe('list state across actions', () => {
     expect(location).toContain('notice=Disabled')
   })
 
-  it('answers a background delete with JSON and removes the link', async () => {
-    const { env, cookie } = await session()
-    env.LINKS = createLinksKv({ promo: A }) as unknown as KVNamespace
-    const response = await run(
-      new Request(`${ORIGIN}/shorten/links/delete`, {
-        method: 'POST',
-        headers: {
-          cookie,
-          origin: ORIGIN,
-          accept: 'application/json',
-          'content-type': 'application/x-www-form-urlencoded',
-        },
-        body: new URLSearchParams({ key: 'promo' }).toString(),
-      }),
-      env,
-    )
-    expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ key: 'promo' })
-    expect(await links(env).get('promo')).toBeNull()
-  })
-
   it('carries the search into every row action', async () => {
     const { env, cookie } = await session()
     env.LINKS = createLinksKv({ promo: A }) as unknown as KVNamespace
@@ -444,6 +423,94 @@ describe('list state across actions', () => {
       )
     ).text()
     expect(html).toMatch(/type="hidden" name="q" value="pro"/)
-    expect(html).toMatch(/data-delete/)
+    expect(html).toContain('action="/shorten/links/delete"')
+  })
+})
+
+describe('deleting from the list', () => {
+  function seeded(count: number): Record<string, string> {
+    const initial: Record<string, string> = {}
+    for (let i = 0; i < count; i += 1) {
+      initial[`k${String(i).padStart(2, '0')}`] = A
+    }
+    return initial
+  }
+
+  function deleteForm(
+    cookie: string,
+    fields: Array<[string, string]>,
+  ): Request {
+    const body = new URLSearchParams()
+    for (const [name, value] of fields) body.append(name, value)
+    return new Request(`${ORIGIN}/shorten/links/delete`, {
+      method: 'POST',
+      headers: {
+        cookie,
+        origin: ORIGIN,
+        'content-type': 'application/x-www-form-urlencoded',
+      },
+      body: body.toString(),
+    })
+  }
+
+  it('returns to the same page when other links remain on it', async () => {
+    const { env, cookie } = await session()
+    env.LINKS = createLinksKv(seeded(25)) as unknown as KVNamespace
+    const response = await run(
+      deleteForm(cookie, [
+        ['key', 'k20'],
+        ['cursor', '20'],
+        ['back', ''],
+      ]),
+      env,
+    )
+    expect(response.status).toBe(303)
+    const location = response.headers.get('location') ?? ''
+    expect(location).toContain('cursor=20')
+    expect(location).toContain('notice=Deleted')
+    expect(await links(env).get('k20')).toBeNull()
+  })
+
+  it('keeps the search when a link is deleted', async () => {
+    const { env, cookie } = await session()
+    env.LINKS = createLinksKv(seeded(25)) as unknown as KVNamespace
+    const response = await run(
+      deleteForm(cookie, [
+        ['key', 'k01'],
+        ['q', 'k0'],
+        ['cursor', ''],
+      ]),
+      env,
+    )
+    const location = response.headers.get('location') ?? ''
+    expect(location).toContain('q=k0')
+    expect(location).toContain('notice=Deleted')
+  })
+
+  it('goes back to the previous page when the last link on a page is deleted', async () => {
+    const { env, cookie } = await session()
+    env.LINKS = createLinksKv(seeded(21)) as unknown as KVNamespace
+    const response = await run(
+      deleteForm(cookie, [
+        ['key', 'k20'],
+        ['cursor', '20'],
+        ['back', ''],
+      ]),
+      env,
+    )
+    expect(response.status).toBe(303)
+    const location = response.headers.get('location') ?? ''
+    expect(location).toMatch(/^\/shorten\/links\?notice=Deleted/)
+    expect(location).not.toContain('cursor=')
+    expect(await links(env).get('k20')).toBeNull()
+  })
+
+  it('stays on the first page when its only link is deleted', async () => {
+    const { env, cookie } = await session()
+    env.LINKS = createLinksKv({ only: A }) as unknown as KVNamespace
+    const response = await run(deleteForm(cookie, [['key', 'only']]), env)
+    const location = response.headers.get('location') ?? ''
+    expect(location).toMatch(/^\/shorten\/links\?notice=Deleted/)
+    expect(location).not.toContain('cursor=')
   })
 })

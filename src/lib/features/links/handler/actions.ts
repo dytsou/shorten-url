@@ -9,22 +9,32 @@ import type { PageContext } from './render.ts'
 
 const NO_STORE = { 'cache-control': 'no-store' }
 
+interface ListPosition {
+  q: string
+  cursor: string
+  back: string[]
+}
+
 function formKey(form: FormData): string {
   return String(form.get('key') ?? '')
 }
 
-// A plain form post returns to the same listing: same search, same page trail.
-function backToList(
-  ctx: PageContext,
-  form: FormData,
-  param: 'notice' | 'error',
-  text: string,
-): Response {
-  const href = listHref(ctx.page, {
+// The search and page trail travel with the form as hidden fields.
+function positionFrom(form: FormData): ListPosition {
+  return {
     q: String(form.get('q') ?? ''),
     cursor: String(form.get('cursor') ?? ''),
     back: form.getAll('back').map(String),
-  })
+  }
+}
+
+function redirectTo(
+  ctx: PageContext,
+  position: ListPosition,
+  param: 'notice' | 'error',
+  text: string,
+): Response {
+  const href = listHref(ctx.page, position)
   const separator = href.includes('?') ? '&' : '?'
   return seeOther(`${href}${separator}${param}=${encodeURIComponent(text)}`)
 }
@@ -38,17 +48,29 @@ export async function deleteLink(
   const denied = await rejectUnauthorized(request, env, DELETE_GRANT)
   if (denied) return denied
   const key = formKey(form)
-  const removed = await ctx.admin.remove(key)
-  if (wantsJson(request)) {
-    return removed
-      ? Response.json({ key }, { headers: NO_STORE })
-      : Response.json(
-          { error: MISSING_LINK },
-          { status: 404, headers: NO_STORE },
-        )
+  const position = positionFrom(form)
+  if (!(await ctx.admin.remove(key))) {
+    return redirectTo(ctx, position, 'error', MISSING_LINK)
   }
-  if (!removed) return backToList(ctx, form, 'error', MISSING_LINK)
-  return backToList(ctx, form, 'notice', `Deleted /${key}.`)
+  const notice = `Deleted /${key}.`
+  const listing = await ctx.admin.listLinks({
+    cursor: position.cursor,
+    prefix: position.q,
+  })
+  if (listing.rows.length === 0 && position.back.length > 0) {
+    // The page is empty now, so show the page before it.
+    return redirectTo(
+      ctx,
+      {
+        q: position.q,
+        cursor: position.back[position.back.length - 1] ?? '',
+        back: position.back.slice(0, -1),
+      },
+      'notice',
+      notice,
+    )
+  }
+  return redirectTo(ctx, position, 'notice', notice)
 }
 
 export async function toggleLink(
@@ -60,6 +82,7 @@ export async function toggleLink(
   const denied = await rejectUnauthorized(request, env, WRITE_GRANT)
   if (denied) return denied
   const key = formKey(form)
+  const position = positionFrom(form)
   const result = await ctx.admin.toggle(key)
   if (wantsJson(request)) {
     return result
@@ -69,7 +92,7 @@ export async function toggleLink(
           { status: 404, headers: NO_STORE },
         )
   }
-  if (!result) return backToList(ctx, form, 'error', MISSING_LINK)
+  if (!result) return redirectTo(ctx, position, 'error', MISSING_LINK)
   const state = result.enabled ? 'Enabled' : 'Disabled'
-  return backToList(ctx, form, 'notice', `${state} /${key}.`)
+  return redirectTo(ctx, position, 'notice', `${state} /${key}.`)
 }
