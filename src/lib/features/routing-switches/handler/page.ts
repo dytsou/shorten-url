@@ -18,7 +18,8 @@ import {
   switchIsForcedToFallback,
   switchProviderFlag,
 } from '../service/switches.ts'
-import { pageHtml, type SwitchRow } from '../view/html.ts'
+import { pageHtml } from '../view/html.tsx'
+import type { SwitchRow } from '../view/types.ts'
 
 export const READ_GRANT: Grant = { method: 'GET', path: '/settings/api/flags' }
 
@@ -64,7 +65,7 @@ export async function renderPage(
     forceFallback: switchIsForcedToFallback(providerFlags, kind),
   }))
   return new Response(
-    pageHtml({
+    await pageHtml({
       page: ctx.page,
       linksPage: linksPagePath(ctx.homePath),
       homePath: ctx.homePath,
