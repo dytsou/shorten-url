@@ -2,9 +2,14 @@ import type { JSX } from "hono/jsx/jsx-runtime";
 import { fallbackWeight, type LinkRule, type LinkVariant } from "../../../../shared/link/index.ts";
 import { muted } from "../styles/status.ts";
 
-// Stacks lines with a line break between them.
-function Lines({ items }: { items: JSX.Element[] }): JSX.Element {
-  return <>{items.flatMap((item, index) => (index ? [<br />, item] : [item]))}</>;
+// Puts a line break before every line but the first.
+function withLineBreaks(items: JSX.Element[]): JSX.Element[] {
+  const lines: JSX.Element[] = [];
+  for (const [index, item] of items.entries()) {
+    if (index > 0) lines.push(<br />);
+    lines.push(item);
+  }
+  return lines;
 }
 
 function VariantLine({ variant }: { variant: LinkVariant }): JSX.Element {
@@ -44,16 +49,14 @@ export function SplitDetails({
 }): JSX.Element {
   const rest = fallbackWeight(variants);
   const restLabel = rest > 0 ? `${rest}% rest` : "unused";
-  return (
-    <Lines
-      items={[
-        ...variants.map((variant) => <VariantLine variant={variant} />),
-        <>
-          {fallback} <span class={muted}>{restLabel}</span>
-        </>,
-      ]}
-    />
+  const lines: JSX.Element[] = [];
+  for (const variant of variants) lines.push(<VariantLine variant={variant} />);
+  lines.push(
+    <>
+      {fallback} <span class={muted}>{restLabel}</span>
+    </>
   );
+  return <>{withLineBreaks(lines)}</>;
 }
 
 export function RulesDetails({
@@ -63,14 +66,12 @@ export function RulesDetails({
   rules: LinkRule[];
   fallback: string;
 }): JSX.Element {
-  return (
-    <Lines
-      items={[
-        ...rules.map((rule) => <RuleLine rule={rule} />),
-        <>
-          <span class={muted}>everyone else →</span> {fallback}
-        </>,
-      ]}
-    />
+  const lines: JSX.Element[] = [];
+  for (const rule of rules) lines.push(<RuleLine rule={rule} />);
+  lines.push(
+    <>
+      <span class={muted}>everyone else →</span> {fallback}
+    </>
   );
+  return <>{withLineBreaks(lines)}</>;
 }
