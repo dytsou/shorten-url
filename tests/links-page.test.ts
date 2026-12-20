@@ -385,3 +385,65 @@ describe('links table columns and states', () => {
     expect(html).toContain('id="toggle-status"')
   })
 })
+
+describe('list state across actions', () => {
+  it('returns a plain redirect to the same search and page trail', async () => {
+    const { env, cookie } = await session()
+    env.LINKS = createLinksKv({ promo: A, paused: A }) as unknown as KVNamespace
+    const body = new URLSearchParams()
+    body.set('key', 'paused')
+    body.set('q', 'pro')
+    body.set('cursor', '20')
+    body.append('back', '')
+    const response = await run(
+      new Request(`${ORIGIN}/shorten/links/toggle`, {
+        method: 'POST',
+        headers: {
+          cookie,
+          origin: ORIGIN,
+          'content-type': 'application/x-www-form-urlencoded',
+        },
+        body: body.toString(),
+      }),
+      env,
+    )
+    expect(response.status).toBe(303)
+    const location = response.headers.get('location') ?? ''
+    expect(location).toContain('/shorten/links?q=pro&cursor=20')
+    expect(location).toContain('notice=Disabled')
+  })
+
+  it('answers a background delete with JSON and removes the link', async () => {
+    const { env, cookie } = await session()
+    env.LINKS = createLinksKv({ promo: A }) as unknown as KVNamespace
+    const response = await run(
+      new Request(`${ORIGIN}/shorten/links/delete`, {
+        method: 'POST',
+        headers: {
+          cookie,
+          origin: ORIGIN,
+          accept: 'application/json',
+          'content-type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({ key: 'promo' }).toString(),
+      }),
+      env,
+    )
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ key: 'promo' })
+    expect(await links(env).get('promo')).toBeNull()
+  })
+
+  it('carries the search into every row action', async () => {
+    const { env, cookie } = await session()
+    env.LINKS = createLinksKv({ promo: A }) as unknown as KVNamespace
+    const html = await (
+      await run(
+        new Request(`${ORIGIN}/shorten/links?q=pro`, { headers: { cookie } }),
+        env,
+      )
+    ).text()
+    expect(html).toMatch(/type="hidden" name="q" value="pro"/)
+    expect(html).toMatch(/data-delete/)
+  })
+})
