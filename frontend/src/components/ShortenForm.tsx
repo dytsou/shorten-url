@@ -2,9 +2,9 @@ import type { AdvancedMode, ShortenerController } from "../hooks/useShortener.ts
 import { buttonPrimary, buttonWide } from "../styles/button.ts";
 import { joinClasses } from "../styles/classes.ts";
 import {
-  advancedRow,
   advancedToggle,
   fieldGroup,
+  fieldHeader,
   fieldHelp,
   formActions,
   labelNote,
@@ -26,29 +26,43 @@ export interface ShortenFormProps {
 export function ShortenForm({ shorten, hostLabel }: Readonly<ShortenFormProps>) {
   return (
     <form className={String(shortenCard)} onSubmit={(event) => void shorten.submit(event)}>
-      {shorten.advanced ? (
-        <div className={String(splitBlock)}>
-          <div className={String(fieldGroup)}>
-            <label htmlFor="advanced-mode">Type</label>
-            <select
-              id="advanced-mode"
-              className={String(selectInput)}
-              value={shorten.advancedMode}
-              onChange={(event) => shorten.setAdvancedMode(event.target.value as AdvancedMode)}
-            >
-              <option value="ab">A/B split by weight</option>
-              <option value="ip">IP rules with default</option>
-            </select>
-          </div>
-          {shorten.advancedMode === "ip" ? (
-            <IpRuleFields shorten={shorten} />
-          ) : (
-            <SplitFields shorten={shorten} />
-          )}
+      <div className={String(fieldGroup)}>
+        <div className={String(fieldHeader)}>
+          <label htmlFor={shorten.advanced ? undefined : "long-url"}>Destination URL</label>
+          <label className={String(advancedToggle)}>
+            <input
+              type="checkbox"
+              checked={shorten.advanced}
+              onChange={(event) => shorten.setAdvanced(event.target.checked)}
+            />
+            <span data-track aria-hidden="true" />
+            Advanced
+          </label>
         </div>
-      ) : (
-        <div className={String(fieldGroup)}>
-          <label htmlFor="long-url">Destination URL</label>
+        {shorten.advanced ? (
+          <div className={String(splitBlock)}>
+            <div className={String(fieldGroup)}>
+              <label htmlFor="advanced-mode">Type</label>
+              <select
+                id="advanced-mode"
+                className={String(selectInput)}
+                value={shorten.advancedMode}
+                onChange={(event) => shorten.setAdvancedMode(event.target.value as AdvancedMode)}
+              >
+                <option value="ab">A/B split by weight</option>
+                <option value="ip">IP rules with default</option>
+              </select>
+              <p className={String(fieldHelp)}>
+                Split visitors by weight or route them by IP address.
+              </p>
+            </div>
+            {shorten.advancedMode === "ip" ? (
+              <IpRuleFields shorten={shorten} />
+            ) : (
+              <SplitFields shorten={shorten} />
+            )}
+          </div>
+        ) : (
           <input
             id="long-url"
             name="url"
@@ -59,19 +73,7 @@ export function ShortenForm({ shorten, hostLabel }: Readonly<ShortenFormProps>) 
             autoComplete="url"
             required
           />
-        </div>
-      )}
-      <div className={String(advancedRow)}>
-        <label className={String(advancedToggle)}>
-          <input
-            type="checkbox"
-            checked={shorten.advanced}
-            onChange={(event) => shorten.setAdvanced(event.target.checked)}
-          />
-          <span data-track aria-hidden="true" />
-          Advanced
-        </label>
-        <p className={String(fieldHelp)}>Split visitors by weight or route them by IP address.</p>
+        )}
       </div>
       <div className={String(formActions)}>
         <div className={String(fieldGroup)}>
