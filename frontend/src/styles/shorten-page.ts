@@ -208,10 +208,9 @@ export const destinationRow: ReturnType<typeof css> = css`
     flex: 0 0 170px;
     min-width: 0;
   }
-  & > input[type="number"] {
+  & > [data-weight] {
     flex: 0 0 96px;
     width: 96px;
-    text-align: right;
   }
   & > output {
     flex: 0 0 96px;
@@ -261,4 +260,51 @@ export const selectInput: ReturnType<typeof css> = css`
   color: var(--ink);
   background: #fff;
   font: inherit;
+`
+
+export const weightField: ReturnType<typeof css> = css`
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #fff;
+  cursor: text;
+  &:focus-within {
+    border-color: var(--atlas-red);
+    box-shadow: 0 0 0 3px rgba(201, 81, 66, 0.08);
+  }
+  & input {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    padding: 0 0 0 0.9rem;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    outline: none;
+    text-align: right;
+    appearance: textfield;
+  }
+  & input::-webkit-outer-spin-button,
+  & input::-webkit-inner-spin-button {
+    margin: 0;
+    appearance: none;
+  }
+  & input:hover,
+  & input:focus,
+  & input:focus-visible {
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    outline: none;
+  }
+  & > span {
+    padding: 0 0.9rem 0 0.35rem;
+    color: var(--muted);
+    user-select: none;
+  }
 `
