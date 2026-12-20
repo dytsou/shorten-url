@@ -3,7 +3,7 @@ import { html } from 'hono/html'
 import { HtmlEscapedCallbackPhase, resolveCallback } from 'hono/utils/html'
 import { linkTableRows } from './rows.ts'
 import { pageStyles } from './styles/page.ts'
-import { errorBox, muted, noticeBox } from './styles/status.ts'
+import { errorBox, muted, noticeBox, toast } from './styles/status.ts'
 import type { Html } from './styles/types.ts'
 
 // Enable and disable run in the background: the row is updated in place and
@@ -12,11 +12,19 @@ const toggleScript: Html = html`<script>
   (() => {
     const notice = document.getElementById("toggle-notice");
     const problem = document.getElementById("toggle-error");
+    let timer = null;
     const report = (text, isError) => {
+      clearTimeout(timer);
       notice.textContent = isError ? "" : text;
       notice.hidden = isError || !text;
       problem.textContent = isError ? text : "";
       problem.hidden = !isError || !text;
+      if (text) {
+        timer = setTimeout(() => {
+          notice.hidden = true;
+          problem.hidden = true;
+        }, 4000);
+      }
     };
     const body = document.querySelector("tbody");
     const showEmptyIfNeeded = () => {
@@ -170,8 +178,8 @@ export async function pageHtml({
             </p>
             ${noticeBanner}
             ${errorBanner}
-            <p id="toggle-notice" role="status" class="${noticeBox}" hidden></p>
-            <p id="toggle-error" role="alert" class="${errorBox}" hidden></p>
+            <p id="toggle-notice" role="status" class="${noticeBox} ${toast}" hidden></p>
+            <p id="toggle-error" role="alert" class="${errorBox} ${toast}" hidden></p>
             <form method="get" action="${page}" role="search">
               <label for="q">Search by key</label>
               <input id="q" name="q" type="search" value="${q}" placeholder="promo" maxlength="50" />

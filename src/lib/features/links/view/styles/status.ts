@@ -54,3 +54,14 @@ export const typeTag: Css = css`
   font-size: 12px;
   font-weight: 600;
 `
+
+export const toast: Css = css`
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  width: min(560px, calc(100% - 32px));
+  margin: 0;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+`
