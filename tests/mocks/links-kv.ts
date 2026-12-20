@@ -4,18 +4,20 @@ export function createLinksKv(initial: Record<string, string> = {}): LinksKv {
   const rows = new Map(Object.entries(initial))
   return {
     rows,
-    async get(key: string) {
-      return rows.has(key) ? (rows.get(key) ?? null) : null
+    get(key: string) {
+      return Promise.resolve(rows.has(key) ? (rows.get(key) ?? null) : null)
     },
-    async put(key: string, value: string) {
+    put(key: string, value: string) {
       rows.set(key, value)
+      return Promise.resolve()
     },
-    async delete(key: string) {
+    delete(key: string) {
       rows.delete(key)
+      return Promise.resolve()
     },
-    async list({ limit = 1000 }: { limit?: number } = {}) {
+    list({ limit = 1000 }: { limit?: number } = {}) {
       const keys = [...rows.keys()].slice(0, limit).map((name) => ({ name }))
-      return { keys, list_complete: true, cursor: '' }
+      return Promise.resolve({ keys, list_complete: true, cursor: '' })
     },
   } as unknown as LinksKv
 }

@@ -6,6 +6,7 @@ import { PayloadValidator } from './payload.ts'
 import { RedirectService } from './redirect.ts'
 import { LinkRepository, type SaveResult } from './repository.ts'
 import type {
+  PayloadResult,
   RoutingSwitchesLike,
   ShortenBody,
   Shortener,
@@ -79,16 +80,7 @@ export class ShortenService {
       const validated = await this.payloads.validate(body, request)
       if (validated.error) return validated.error
 
-      const [errorCode, key]: SaveResult =
-        validated.routedValue !== undefined
-          ? await this.links.saveUrl(
-              validated.routedValue,
-              validated.customSlug ?? null,
-            )
-          : await this.links.resolveShortKey(
-              validated.longUrl as string,
-              validated.customSlug ?? null,
-            )
+      const [errorCode, key]: SaveResult = await this.saveValidated(validated)
       if (errorCode === undefined) {
         log('info', 'shorten.created', {
           key,
@@ -102,6 +94,19 @@ export class ShortenService {
       log('warn', 'shorten.save_failed', { error_code: errorCode })
       return this.respondToSaveError(errorCode, request)
     })
+  }
+
+  private saveValidated(validated: PayloadResult): Promise<SaveResult> {
+    if (validated.routedValue !== undefined) {
+      return this.links.saveUrl(
+        validated.routedValue,
+        validated.customSlug ?? null,
+      )
+    }
+    return this.links.resolveShortKey(
+      validated.longUrl as string,
+      validated.customSlug ?? null,
+    )
   }
 
   private respondToSaveError(

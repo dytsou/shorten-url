@@ -37,6 +37,25 @@ export function providerBase(env: WorkerEnv): { token: string; url: string } {
   }
 }
 
+function providedContextFrom(
+  requestContext: Record<string, unknown> | undefined,
+): Record<string, string> {
+  const providedContext: Record<string, string> = {}
+  for (const attribute of FLAGSHIP_CONTEXT_ATTRIBUTES) {
+    if (attribute === 'country') continue
+    const value = requestContext?.[attribute]
+    if (typeof value === 'string' && value.trim()) {
+      providedContext[attribute] = value.trim()
+    }
+  }
+  return providedContext
+}
+
+function fallbackReasonFor(error: unknown): 'timeout' | 'provider_error' {
+  const message = error instanceof Error ? error.message : ''
+  return message.includes('timed out') ? 'timeout' : 'provider_error'
+}
+
 export class FlagshipClient implements FlagshipAdapter {
   readonly env: WorkerEnv
   readonly fetchImpl: typeof fetch
@@ -73,14 +92,7 @@ export class FlagshipClient implements FlagshipAdapter {
     }
     let timeoutId: ReturnType<typeof setTimeout> | undefined
     try {
-      const providedContext: Record<string, string> = {}
-      for (const attribute of FLAGSHIP_CONTEXT_ATTRIBUTES) {
-        if (attribute === 'country') continue
-        const value = requestContext?.[attribute]
-        if (typeof value === 'string' && value.trim()) {
-          providedContext[attribute] = value.trim()
-        }
-      }
+      const providedContext = providedContextFrom(requestContext)
       const context: Record<string, string> = {
         ...(normalizedCountry ? { country: normalizedCountry } : {}),
         ...providedContext,
@@ -103,10 +115,7 @@ export class FlagshipClient implements FlagshipAdapter {
       ])
       return runtimeDecision(details, country, this.now() - started)
     } catch (error) {
-      const message = error instanceof Error ? error.message : ''
-      const fallbackReason = message.includes('timed out')
-        ? 'timeout'
-        : 'provider_error'
+      const fallbackReason = fallbackReasonFor(error)
       log('warn', 'flagship.evaluate_failed', {
         fallback_reason: fallbackReason,
       })

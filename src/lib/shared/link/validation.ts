@@ -22,7 +22,7 @@ const variantUrl = z
 
 const variantWeight = z
   .string()
-  .transform((text) => Number(text))
+  .transform(Number)
   .pipe(
     z
       .number({ error: WEIGHT_MESSAGE })

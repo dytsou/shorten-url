@@ -132,19 +132,8 @@ export class RedirectService {
       const key = suffix ? `${path}/${suffix}` : path
       if (span.isTraced) span.setAttribute('shortlink.key', key || '')
 
-      if (!key) return this.notFound()
-
-      const value = await this.store.get(key)
-      if (!value) {
-        log('info', 'redirect.not_found', { key })
-        return this.notFound()
-      }
-
-      const link = parseLinkValue(value)
-      if (!link.enabled) {
-        log('info', 'redirect.disabled', { key })
-        return this.notFound()
-      }
+      const link = await this.activeLink(key)
+      if (!link) return this.notFound()
 
       const { destination, setCookie } = await resolveLink(
         link,
@@ -154,22 +143,42 @@ export class RedirectService {
       )
       if (!destination) return this.notFound()
       const target = params ? destination + params : destination
-
-      if (
-        this.worker.safe_browsing_api_key &&
-        !(await isUrlSafe(target, this.worker, this.endpoints))
-      ) {
-        log('warn', 'redirect.unsafe_url', { key })
-        return this.fetchInterstitial(
-          this.endpoints.safeBrowsingWarning,
-          target,
-        )
-      }
-      if (this.worker.no_ref === 'on') {
-        return this.fetchInterstitial(this.endpoints.noRefPage, target)
-      }
-      log('info', 'redirect.success', { key, kind: link.type })
-      return redirectResponse(target, setCookie)
+      return this.redirectTo(target, key, link.type, setCookie)
     })
+  }
+
+  private async activeLink(key: string): Promise<ParsedLink | null> {
+    if (!key) return null
+    const value = await this.store.get(key)
+    if (!value) {
+      log('info', 'redirect.not_found', { key })
+      return null
+    }
+    const link = parseLinkValue(value)
+    if (!link.enabled) {
+      log('info', 'redirect.disabled', { key })
+      return null
+    }
+    return link
+  }
+
+  private async redirectTo(
+    target: string,
+    key: string,
+    kind: ParsedLink['type'],
+    setCookie: string | null,
+  ): Promise<Response> {
+    if (
+      this.worker.safe_browsing_api_key &&
+      !(await isUrlSafe(target, this.worker, this.endpoints))
+    ) {
+      log('warn', 'redirect.unsafe_url', { key })
+      return this.fetchInterstitial(this.endpoints.safeBrowsingWarning, target)
+    }
+    if (this.worker.no_ref === 'on') {
+      return this.fetchInterstitial(this.endpoints.noRefPage, target)
+    }
+    log('info', 'redirect.success', { key, kind })
+    return redirectResponse(target, setCookie)
   }
 }

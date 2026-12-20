@@ -7,7 +7,7 @@ export interface ResultCardProps {
   onCopy(): void;
 }
 
-export function ResultCard({ shortUrl, copied, onCopy }: ResultCardProps) {
+export function ResultCard({ shortUrl, copied, onCopy }: Readonly<ResultCardProps>) {
   return (
     <section className={String(resultCard)} aria-live="polite">
       <div>

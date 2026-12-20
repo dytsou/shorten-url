@@ -20,14 +20,16 @@ export interface PayloadValidatorDependencies {
 }
 
 function slugFrom(value: unknown): string | null {
-  return value ? String(value) : null
+  if (!value) return null
+  // Keep non-string values in their JSON form instead of Object's default string.
+  return typeof value === 'string' ? value : JSON.stringify(value)
 }
 
 const shortenMode = z.enum(['single', 'ab', 'ip'], {
   error: 'Unknown mode. Use single, ab, or ip.',
 })
 
-const requiredUrl = z.unknown().refine((value) => Boolean(value), {
+const requiredUrl = z.unknown().refine(Boolean, {
   error: 'URL is required',
 })
 

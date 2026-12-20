@@ -1,7 +1,7 @@
 import { flagshipPageHref, linksPageHref } from "../api/index.ts";
 import { appFooter } from "../styles/footer.ts";
 
-export function SiteFooter({ homePath }: { homePath: string }) {
+export function SiteFooter({ homePath }: Readonly<{ homePath: string }>) {
   return (
     <footer className={String(appFooter)}>
       <nav aria-label="Project links">

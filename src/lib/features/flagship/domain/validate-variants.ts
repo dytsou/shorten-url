@@ -41,6 +41,10 @@ export function validateVariantValue(
   return errors[0] ?? null
 }
 
+function stringOrEmpty(value: unknown): string {
+  return typeof value === 'string' ? value : ''
+}
+
 function variantSchema(variantKeys: Set<unknown>) {
   return z.unknown().superRefine((variant, ctx) => {
     const item = (variant ?? {}) as Obj
@@ -53,7 +57,7 @@ function variantSchema(variantKeys: Set<unknown>) {
     if (item.value !== undefined && item.url !== undefined) {
       addIssue(ctx, 'variants must use one value field shape')
     }
-    if (!variant || !KEY_PATTERN.test(String(item.key || ''))) {
+    if (!variant || !KEY_PATTERN.test(stringOrEmpty(item.key))) {
       addIssue(ctx, VARIANT_KEY_MESSAGE)
       return
     }

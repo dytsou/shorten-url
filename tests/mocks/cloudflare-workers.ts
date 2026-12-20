@@ -17,12 +17,12 @@ export function createAssetsBinding(routes: Record<string, Response> = {}): {
   const calls: Request[] = []
   return {
     calls,
-    fetch: vi.fn(async (request: Request) => {
+    fetch: vi.fn((request: Request) => {
       calls.push(request)
       const response = routes[new URL(request.url).pathname]
-      return response
-        ? response.clone()
-        : new Response('missing', { status: 404 })
+      return Promise.resolve(
+        response ? response.clone() : new Response('missing', { status: 404 }),
+      )
     }),
   }
 }

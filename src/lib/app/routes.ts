@@ -56,7 +56,7 @@ export function buildApp(services: AppServices): Hono<AppEnv> {
     throw error
   })
 
-  const admin = async (c: Context<AppEnv>): Promise<Response> =>
+  const admin = (c: Context<AppEnv>): Response | Promise<Response> =>
     handleAdminRequest(c.req.raw, c.env)
   const links = (c: Context<AppEnv>): Promise<Response> =>
     handleLinksPage(c.req.raw, c.env, { homePath, worker })

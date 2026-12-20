@@ -9,20 +9,25 @@ export function createTokenKv(): TokenKv {
   const rows = new Map<string, string>()
   return {
     rows,
-    async get(key: string, type?: string) {
+    get(key: string, type?: string) {
       const value = rows.get(key)
-      if (value === undefined) return null
-      return type === 'json' ? JSON.parse(value) : value
+      if (value === undefined) return Promise.resolve(null)
+      return Promise.resolve(type === 'json' ? JSON.parse(value) : value)
     },
-    async put(key: string, value: string) {
+    put(key: string, value: string) {
       rows.set(key, value)
+      return Promise.resolve()
     },
-    async delete(key: string) {
+    delete(key: string) {
       rows.delete(key)
+      return Promise.resolve()
     },
-    async list({ prefix }: { prefix: string }) {
+    list({ prefix }: { prefix: string }) {
       const keys = [...rows.keys()].filter((key) => key.startsWith(prefix))
-      return { keys: keys.map((name) => ({ name })), list_complete: true }
+      return Promise.resolve({
+        keys: keys.map((name) => ({ name })),
+        list_complete: true,
+      })
     },
   } as unknown as TokenKv
 }

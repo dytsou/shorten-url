@@ -68,7 +68,7 @@ export function normalizeOrigin(value: string, fallback: string): string {
 }
 
 export function normalizePath(value: unknown, fallback = '/'): string {
-  const candidate = String(value || '').trim()
+  const candidate = typeof value === 'string' ? value.trim() : ''
   if (!PAGE_PATH_CHECK.safeParse(candidate).success) return fallback
   return stripTrailingSlashes(new URL(candidate, PATH_BASE).pathname)
 }

@@ -29,7 +29,7 @@ export interface ObservedFetch<Env> {
 export function withFetchObservability<Env>(
   handler: FetchHandler<Env>,
 ): ObservedFetch<Env> {
-  async function observedFetch(
+  function observedFetch(
     request: Request,
     env: Env,
     ctx: ExecutionContext,

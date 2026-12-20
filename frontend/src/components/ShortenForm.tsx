@@ -32,7 +32,7 @@ export function ShortenForm({
   onLongUrlChange,
   onCustomSlugChange,
   onSubmit,
-}: ShortenFormProps) {
+}: Readonly<ShortenFormProps>) {
   return (
     <form className={String(shortenCard)} onSubmit={onSubmit}>
       <div className={String(fieldGroup)}>

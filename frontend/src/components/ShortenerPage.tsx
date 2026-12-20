@@ -5,7 +5,7 @@ import { pageHeading, shortenPage } from "../styles/shorten-page.ts";
 import { ResultCard } from "./ResultCard.tsx";
 import { ShortenForm } from "./ShortenForm.tsx";
 
-export function ShortenerPage({ config }: { config: FrontendConfig }) {
+export function ShortenerPage({ config }: Readonly<{ config: FrontendConfig }>) {
   const shorten = useShortener(config);
 
   return (

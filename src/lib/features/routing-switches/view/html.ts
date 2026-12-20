@@ -24,6 +24,13 @@ function stateClassFor(loadError: string, forceFallback: boolean): string {
   return forceFallback ? 'off' : 'on'
 }
 
+function stateTextFor(loadError: string, forceFallback: boolean): string {
+  if (loadError) return 'Status unavailable until Flagship responds.'
+  if (forceFallback)
+    return 'Off. Every link of this type sends visitors to its fallback.'
+  return 'On. Links route as configured.'
+}
+
 export function pageHtml({
   page,
   linksPage,
@@ -35,11 +42,7 @@ export function pageHtml({
 }: PageInput): string {
   const rows = switches
     .map(({ kind, label, summary, forceFallback }) => {
-      const state = loadError
-        ? 'Status unavailable until Flagship responds.'
-        : forceFallback
-          ? 'Off. Every link of this type sends visitors to its fallback.'
-          : 'On. Links route as configured.'
+      const state = stateTextFor(loadError, forceFallback)
       const stateClass = stateClassFor(loadError, forceFallback)
       return `<section class="switch">
         <div>
