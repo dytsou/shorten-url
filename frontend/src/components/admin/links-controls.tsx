@@ -2,17 +2,28 @@ import { type FormEvent, useState } from "react";
 import { adminButton, pager, secondaryButton } from "../../styles/admin.ts";
 import { joinClasses } from "../../styles/classes.ts";
 
+// The search query as the page URL carries it: an empty query means no search.
+export function searchQuery(draft: string): string {
+  const params = new URLSearchParams();
+  const value = draft.trim();
+  if (value) params.set("q", value);
+  const query = params.toString();
+  return query ? `?${query}` : "";
+}
+
 // The search form. It submits the key prefix into the page URL.
-export function SearchForm({ q, onSearch }: { q: string; onSearch: (query: string) => void }) {
+export function SearchForm({
+  q,
+  onSearch,
+}: Readonly<{
+  q: string;
+  onSearch: (query: string) => void;
+}>) {
   const [draft, setDraft] = useState(q);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const params = new URLSearchParams();
-    const value = draft.trim();
-    if (value) params.set("q", value);
-    const query = params.toString();
-    onSearch(query ? `?${query}` : "");
+    onSearch(searchQuery(draft));
   }
 
   return (
@@ -49,13 +60,13 @@ export function Pager({
   previousQuery,
   nextQuery,
   onGo,
-}: {
+}: Readonly<{
   page: string;
   pageNumber: number;
   previousQuery: string | null;
   nextQuery: string | null;
   onGo: (query: string) => void;
-}) {
+}>) {
   function link(query: string, label: string) {
     return (
       <a

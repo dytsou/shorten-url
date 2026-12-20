@@ -17,7 +17,7 @@ function lineKey(line: DestinationLine): string {
   }
 }
 
-function Line({ line }: { line: DestinationLine }) {
+function Line({ line }: Readonly<{ line: DestinationLine }>) {
   switch (line.kind) {
     case "url":
       return <>{line.url}</>;
@@ -57,7 +57,7 @@ function Line({ line }: { line: DestinationLine }) {
 }
 
 // The destinations of one link, one per line, with the type tag above them.
-export function DestinationLines({ view }: { view: LinkView }) {
+export function DestinationLines({ view }: Readonly<{ view: LinkView }>) {
   return (
     <>
       {view.tag ? (

@@ -41,7 +41,7 @@ export function IpRuleFields({ shorten }: Readonly<{ shorten: ShortenerControlle
               checked={rule.enabled}
               onChange={(event) => shorten.updateRule(index, { enabled: event.target.checked })}
             />
-            On
+            <span>On</span>
           </label>
           <button
             className={String(buttonQuiet)}
