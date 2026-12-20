@@ -514,3 +514,74 @@ describe('deleting from the list', () => {
     expect(location).not.toContain('cursor=')
   })
 })
+
+describe('background delete', () => {
+  function seededKeys(count: number): Record<string, string> {
+    const initial: Record<string, string> = {}
+    for (let i = 0; i < count; i += 1) {
+      initial[`k${String(i).padStart(2, '0')}`] = A
+    }
+    return initial
+  }
+
+  function backgroundDelete(
+    cookie: string,
+    fields: Array<[string, string]>,
+  ): Request {
+    const body = new URLSearchParams()
+    for (const [name, value] of fields) body.append(name, value)
+    return new Request(`${ORIGIN}/shorten/links/delete`, {
+      method: 'POST',
+      headers: {
+        cookie,
+        origin: ORIGIN,
+        accept: 'application/json',
+        'content-type': 'application/x-www-form-urlencoded',
+      },
+      body: body.toString(),
+    })
+  }
+
+  it('answers with no previous page when other links remain', async () => {
+    const { env, cookie } = await session()
+    env.LINKS = createLinksKv(seededKeys(25)) as unknown as KVNamespace
+    const response = await run(
+      backgroundDelete(cookie, [
+        ['key', 'k20'],
+        ['cursor', '20'],
+        ['back', ''],
+      ]),
+      env,
+    )
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ key: 'k20', previous: null })
+    expect(await links(env).get('k20')).toBeNull()
+  })
+
+  it('answers with the previous page when the last link on a page is deleted', async () => {
+    const { env, cookie } = await session()
+    env.LINKS = createLinksKv(seededKeys(21)) as unknown as KVNamespace
+    const response = await run(
+      backgroundDelete(cookie, [
+        ['key', 'k20'],
+        ['cursor', '20'],
+        ['back', ''],
+      ]),
+      env,
+    )
+    const data = (await response.json()) as { key: string; previous: string }
+    expect(data.key).toBe('k20')
+    expect(data.previous).toMatch(/^\/shorten\/links\?notice=Deleted/)
+    expect(data.previous).not.toContain('cursor=')
+  })
+
+  it('answers 404 for a link that is already gone', async () => {
+    const { env, cookie } = await session()
+    env.LINKS = createLinksKv({}) as unknown as KVNamespace
+    const response = await run(
+      backgroundDelete(cookie, [['key', 'missing']]),
+      env,
+    )
+    expect(response.status).toBe(404)
+  })
+})

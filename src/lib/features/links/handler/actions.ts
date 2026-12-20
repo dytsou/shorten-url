@@ -39,6 +39,28 @@ function redirectTo(
   return seeOther(`${href}${separator}${param}=${encodeURIComponent(text)}`)
 }
 
+// The page before this one when deleting left the current page empty.
+async function previousWhenEmpty(
+  ctx: PageContext,
+  position: ListPosition,
+): Promise<ListPosition | null> {
+  const listing = await ctx.admin.listLinks({
+    cursor: position.cursor,
+    prefix: position.q,
+  })
+  if (listing.rows.length > 0 || position.back.length === 0) return null
+  return {
+    q: position.q,
+    cursor: position.back[position.back.length - 1] ?? '',
+    back: position.back.slice(0, -1),
+  }
+}
+
+function withNotice(href: string, text: string): string {
+  const separator = href.includes('?') ? '&' : '?'
+  return `${href}${separator}notice=${encodeURIComponent(text)}`
+}
+
 export async function deleteLink(
   ctx: PageContext,
   request: Request,
@@ -49,28 +71,29 @@ export async function deleteLink(
   if (denied) return denied
   const key = formKey(form)
   const position = positionFrom(form)
-  if (!(await ctx.admin.remove(key))) {
-    return redirectTo(ctx, position, 'error', MISSING_LINK)
-  }
+  const removed = await ctx.admin.remove(key)
   const notice = `Deleted /${key}.`
-  const listing = await ctx.admin.listLinks({
-    cursor: position.cursor,
-    prefix: position.q,
-  })
-  if (listing.rows.length === 0 && position.back.length > 0) {
-    // The page is empty now, so show the page before it.
-    return redirectTo(
-      ctx,
+  if (wantsJson(request)) {
+    if (!removed) {
+      return Response.json(
+        { error: MISSING_LINK },
+        { status: 404, headers: NO_STORE },
+      )
+    }
+    const previous = await previousWhenEmpty(ctx, position)
+    return Response.json(
       {
-        q: position.q,
-        cursor: position.back[position.back.length - 1] ?? '',
-        back: position.back.slice(0, -1),
+        key,
+        previous: previous
+          ? withNotice(listHref(ctx.page, previous), notice)
+          : null,
       },
-      'notice',
-      notice,
+      { headers: NO_STORE },
     )
   }
-  return redirectTo(ctx, position, 'notice', notice)
+  if (!removed) return redirectTo(ctx, position, 'error', MISSING_LINK)
+  const previous = await previousWhenEmpty(ctx, position)
+  return redirectTo(ctx, previous ?? position, 'notice', notice)
 }
 
 export async function toggleLink(

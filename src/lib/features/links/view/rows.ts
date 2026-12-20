@@ -42,7 +42,7 @@ export function linkTableRows(
             ${described.enabled ? 'Disable' : 'Enable'}
           </button>
         </form>
-        <form method="post" action="${page}/delete">
+        <form method="post" action="${page}/delete" data-delete>
           <input type="hidden" name="key" value="${key}" />
           ${hidden}
           <button type="submit" class="${danger}">Delete</button>
