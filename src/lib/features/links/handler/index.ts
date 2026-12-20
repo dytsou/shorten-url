@@ -3,7 +3,7 @@ import { seeOther } from '../../../shared/http.ts'
 import { KvLinkStore } from '../../../shared/link/index.ts'
 import { linksPagePath } from '../../../shared/paths.ts'
 import type { WorkerEnv, WorkerSettings } from '../../../shared/types.ts'
-import { LinkAdmin } from '../service/admin.ts'
+import { LINK_QUERY_MAX_LENGTH, LinkAdmin } from '../service/admin.ts'
 import { deleteLink, toggleLink } from './actions.ts'
 import { READ_GRANT } from './constants.ts'
 import { type PageContext, renderPage } from './render.ts'
@@ -35,7 +35,11 @@ export async function handleLinksPage(
     if (!auth.ok)
       return seeOther(`${LOGIN_PATH}?next=${encodeURIComponent(page)}`)
     return renderPage(ctx, {
+      q: (url.searchParams.get('q') ?? '')
+        .trim()
+        .slice(0, LINK_QUERY_MAX_LENGTH),
       cursor: url.searchParams.get('cursor') ?? '',
+      back: url.searchParams.getAll('back'),
       notice: url.searchParams.get('notice') ?? '',
       error: url.searchParams.get('error') ?? '',
     })

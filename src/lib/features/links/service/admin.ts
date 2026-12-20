@@ -9,8 +9,14 @@ import {
 } from '../../../shared/link/index.ts'
 import type { WorkerSettings } from '../../../shared/types.ts'
 
-export const LINK_PAGE_SIZE = 50
+export const LINK_PAGE_SIZE = 20
+export const LINK_QUERY_MAX_LENGTH = 50
 export const MISSING_LINK = 'That link no longer exists.'
+
+// KV also stores reverse-index hash keys, so one KV page can hold fewer short
+// links than requested. Read at most this many KV pages per visit.
+const LIST_BATCH_SIZE = LINK_PAGE_SIZE
+const MAX_LIST_BATCHES = 4
 
 export interface LinkRow {
   key: string
@@ -20,6 +26,11 @@ export interface LinkRow {
 export interface LinkListing {
   rows: LinkRow[]
   nextCursor: string
+}
+
+export interface LinkQuery {
+  cursor: string
+  prefix: string
 }
 
 export function isShortLinkKey(
@@ -42,19 +53,24 @@ export class LinkAdmin {
     this.worker = worker
   }
 
-  async listLinks(cursor: string): Promise<LinkListing> {
-    const listed = await this.store.list({
-      limit: LINK_PAGE_SIZE,
-      cursor: cursor || undefined,
-    })
+  async listLinks({ cursor, prefix }: LinkQuery): Promise<LinkListing> {
     const rows: LinkRow[] = []
-    for (const key of listed.names.filter((name) =>
-      isShortLinkKey(name, this.worker),
-    )) {
-      const value = await this.store.get(key)
-      if (value !== null) rows.push({ key, value })
+    let next = cursor
+    for (let batch = 0; batch < MAX_LIST_BATCHES; batch += 1) {
+      const listed = await this.store.list({
+        limit: LIST_BATCH_SIZE,
+        cursor: next || undefined,
+        prefix: prefix || undefined,
+      })
+      for (const key of listed.names) {
+        if (!isShortLinkKey(key, this.worker)) continue
+        const value = await this.store.get(key)
+        if (value !== null) rows.push({ key, value })
+      }
+      next = listed.cursor
+      if (!next || rows.length >= LINK_PAGE_SIZE) break
     }
-    return { rows, nextCursor: listed.cursor }
+    return { rows, nextCursor: next }
   }
 
   async remove(key: string): Promise<boolean> {

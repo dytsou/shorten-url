@@ -165,3 +165,136 @@ describe('short-link list page', () => {
     expect(await links(env).get('promo')).toBe(A)
   })
 })
+
+describe('pagination, search, and caching on the list page', () => {
+  function listRequest(cookie: string, path: string): Request {
+    return new Request(`${ORIGIN}${path}`, { headers: { cookie } })
+  }
+
+  function linkHref(html: string, label: string): string | null {
+    const match = new RegExp(`<a href="([^"]*)">${label}`).exec(html)
+    return match?.[1]?.replaceAll('&amp;', '&') ?? null
+  }
+
+  function keysOnPage(html: string): string[] {
+    return [...html.matchAll(/<td><a href="\/([^"]+)">/g)].map(
+      (match) => match[1] ?? '',
+    )
+  }
+
+  function seeded(count: number): Record<string, string> {
+    const initial: Record<string, string> = {}
+    for (let i = 0; i < count; i += 1) {
+      const key = `k${String(i).padStart(2, '0')}`
+      initial[key] = A
+      // Reverse-index hash keys sit between the short keys, as they do in KV.
+      initial[sha512Hex(`${A}${i}`)] = key
+    }
+    return initial
+  }
+
+  it('pages through every short link once, skipping hash keys', async () => {
+    const { env, cookie } = await session()
+    env.LINKS = createLinksKv(seeded(30)) as unknown as KVNamespace
+    const seen: string[] = []
+    let href: string | null = '/shorten/links'
+    let pages = 0
+    while (href) {
+      const html = await (await run(listRequest(cookie, href), env)).text()
+      seen.push(...keysOnPage(html))
+      href = linkHref(html, 'Next →')
+      pages += 1
+      expect(pages).toBeLessThan(10)
+    }
+    expect(pages).toBe(2)
+    expect(seen).toEqual(
+      Array.from({ length: 30 }, (_, i) => `k${String(i).padStart(2, '0')}`),
+    )
+  })
+
+  it('goes back to the previous page with Previous', async () => {
+    const { env, cookie } = await session()
+    env.LINKS = createLinksKv(seeded(30)) as unknown as KVNamespace
+    const first = await (
+      await run(listRequest(cookie, '/shorten/links'), env)
+    ).text()
+    const second = await (
+      await run(listRequest(cookie, linkHref(first, 'Next →') ?? ''), env)
+    ).text()
+    expect(second).toContain('Page 2')
+    const back = await (
+      await run(listRequest(cookie, linkHref(second, '← Previous') ?? ''), env)
+    ).text()
+    expect(back).toContain('Page 1')
+    expect(keysOnPage(back)).toEqual(keysOnPage(first))
+    expect(linkHref(back, '← Previous')).toBeNull()
+  })
+
+  it('searches by key prefix without loading the rest', async () => {
+    const { env, cookie } = await session()
+    env.LINKS = createLinksKv(seeded(30)) as unknown as KVNamespace
+    const html = await (
+      await run(listRequest(cookie, '/shorten/links?q=k1'), env)
+    ).text()
+    expect(keysOnPage(html)).toEqual([
+      'k10',
+      'k11',
+      'k12',
+      'k13',
+      'k14',
+      'k15',
+      'k16',
+      'k17',
+      'k18',
+      'k19',
+    ])
+    expect(html).toContain('value="k1"')
+    expect(html).toContain('>Clear</a>')
+  })
+
+  it('says so when no link matches the search', async () => {
+    const { env, cookie } = await session()
+    env.LINKS = createLinksKv(seeded(3)) as unknown as KVNamespace
+    const html = await (
+      await run(listRequest(cookie, '/shorten/links?q=zzz'), env)
+    ).text()
+    expect(html).toContain('No links match this search.')
+  })
+
+  it('never shows a hash key, even when the search matches its start', async () => {
+    const { env, cookie } = await session()
+    const hash = sha512Hex(A)
+    env.LINKS = createLinksKv({
+      promo: A,
+      [hash]: 'promo',
+    }) as unknown as KVNamespace
+    const html = await (
+      await run(
+        listRequest(cookie, `/shorten/links?q=${hash.slice(0, 6)}`),
+        env,
+      )
+    ).text()
+    expect(html).not.toContain(hash)
+    expect(keysOnPage(html)).toEqual([])
+  })
+
+  it('lets the browser cache a plain list page and prefetch the next one', async () => {
+    const { env, cookie } = await session()
+    env.LINKS = createLinksKv(seeded(30)) as unknown as KVNamespace
+    const response = await run(listRequest(cookie, '/shorten/links'), env)
+    expect(response.headers.get('cache-control')).toBe('private, max-age=60')
+    const html = await response.text()
+    expect(html).toContain('rel="prefetch"')
+    expect(html).toContain('cursor=')
+  })
+
+  it('does not cache a page that shows a redirect message', async () => {
+    const { env, cookie } = await session()
+    env.LINKS = createLinksKv({ promo: A }) as unknown as KVNamespace
+    const response = await run(
+      listRequest(cookie, '/shorten/links?notice=Deleted%20/promo.'),
+      env,
+    )
+    expect(response.headers.get('cache-control')).toBe('no-store')
+  })
+})

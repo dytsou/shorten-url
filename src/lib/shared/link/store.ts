@@ -3,11 +3,17 @@ export interface LinkPage {
   cursor: string
 }
 
+export interface LinkListOptions {
+  limit: number
+  cursor?: string
+  prefix?: string
+}
+
 export interface LinkStore {
   get(key: string): Promise<string | null>
   put(key: string, value: string): Promise<void>
   delete(key: string): Promise<void>
-  list(options: { limit: number; cursor?: string }): Promise<LinkPage>
+  list(options: LinkListOptions): Promise<LinkPage>
 }
 
 export class KvLinkStore implements LinkStore {
@@ -29,10 +35,11 @@ export class KvLinkStore implements LinkStore {
     await this.kv.delete(key)
   }
 
-  async list(options: { limit: number; cursor?: string }): Promise<LinkPage> {
+  async list(options: LinkListOptions): Promise<LinkPage> {
     const listed = await this.kv.list({
       limit: options.limit,
       cursor: options.cursor || undefined,
+      prefix: options.prefix || undefined,
     })
     return {
       names: listed.keys.map((item) => item.name),
