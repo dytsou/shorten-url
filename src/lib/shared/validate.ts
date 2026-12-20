@@ -22,8 +22,13 @@ function customSlugSchema(
     .refine((slug) => !reserved.has(slug.toLowerCase()))
 }
 
+// URL_PATTERN allows spaces in the path, so reject any whitespace here.
 export function isValidUrl(url: unknown): url is string {
-  return httpUrlSchema.safeParse(url).success
+  return (
+    typeof url === 'string' &&
+    !/\s/.test(url) &&
+    httpUrlSchema.safeParse(url).success
+  )
 }
 
 export function isValidCustomSlug(
