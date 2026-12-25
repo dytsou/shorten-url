@@ -1,4 +1,10 @@
-# URL Shortener
+<div align="center">
+  <a href="https://github.com/dytsou/shorten-url" target="_blank" rel="noopener noreferrer">
+    <img
+      src="frontend/static/social-preview.svg"
+    />
+  </a>
+</div>
 
 A URL shortener built with Cloudflare Workers, Cloudflare KV, and a responsive React interface. On the production branch, the Worker serves the product UI at `/shorten`, keeps shortening APIs at the root, and serves its bundled documentation at `/` and `/about`. The API reference is bundled into Worker assets and served at `/api/`.
 
