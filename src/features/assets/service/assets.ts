@@ -7,6 +7,7 @@ const ROOT_ASSET_PATHS = new Set([
   '/index.html',
   '/manifest.webmanifest',
   '/robots.txt',
+  '/social-preview.png',
 ])
 const ASSET_PREFIX = '/assets/'
 
