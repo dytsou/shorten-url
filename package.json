@@ -1,6 +1,6 @@
 {
   "name": "@dytsou/shorten-url",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "A modern, fast URL shortener built with Cloudflare Workers and a responsive web interface",
   "type": "module",
   "main": "./dist/worker.js",
