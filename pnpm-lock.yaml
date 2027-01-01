@@ -186,7 +186,7 @@ importers:
     dependencies:
       '@dytsou/pattern':
         specifier: ^2.0.4
-        version: 2.0.4(hono@4.13.27)
+        version: 2.0.5(hono@4.13.27)
       '@noble/hashes':
         specifier: ^2.5.1
         version: 2.5.1
@@ -434,8 +434,8 @@ packages:
     resolution: {integrity: sha512-IchNf6dN4tHoMFIn/7OE8LWZ19Y6q/67Bmf6vnGREv8RSbBVb9LPJxEcnwrcwX6ixSvaiGoomAUvu4YSxXrVgw==}
     engines: {node: '>=12'}
 
-  '@dytsou/pattern@2.0.4':
-    resolution: {integrity: sha512-C7zl4NnpoPYOOPL529ifk/6XsZ+yJWD478U2MsB/WzHMkAW8/kD4Nx/2qhe/WhQ44kqe7NlWMG1MJUb3Acr1Mg==}
+  '@dytsou/pattern@2.0.5':
+    resolution: {integrity: sha512-fKVKqPVvzFl8wprxnt4wjJcTeA2cjVtTinYcIKACgP4EtEEsDgLE9Y+AaJ9nmXtaeL8WumSSWf47MF7Xa31CDQ==}
     engines: {node: '>=20', pnpm: '>=12'}
     hasBin: true
     peerDependencies:
@@ -1803,7 +1803,7 @@ snapshots:
     dependencies:
       '@jridgewell/trace-mapping': 0.3.9
 
-  '@dytsou/pattern@2.0.4(hono@4.13.27)':
+  '@dytsou/pattern@2.0.5(hono@4.13.27)':
     optionalDependencies:
       hono: 4.13.27
 
